@@ -1,0 +1,1611 @@
+{
+  "num_rows": 1000,
+  "num_columns": 120,
+  "schema": {
+    "label_col": "label_type",
+    "time_cols": [
+      "label_time",
+      "timestamp"
+    ],
+    "columns": [
+      {
+        "name": "user_id",
+        "role": "feature",
+        "group": "id",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_id",
+        "role": "feature",
+        "group": "id",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "label_type",
+        "role": "label",
+        "group": "label",
+        "dtype": "int32",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "label_time",
+        "role": "time",
+        "group": "time",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "timestamp",
+        "role": "time",
+        "group": "time",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_1",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_3",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_4",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_15",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_48",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_49",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_50",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_51",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_52",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_53",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_54",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_55",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_56",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_57",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_58",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_59",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_60",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_62",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 62
+      },
+      {
+        "name": "user_int_feats_63",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 63
+      },
+      {
+        "name": "user_int_feats_64",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 64
+      },
+      {
+        "name": "user_int_feats_65",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 65
+      },
+      {
+        "name": "user_int_feats_66",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 66
+      },
+      {
+        "name": "user_int_feats_80",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_82",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_86",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_89",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 89
+      },
+      {
+        "name": "user_int_feats_90",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 90
+      },
+      {
+        "name": "user_int_feats_91",
+        "role": "feature",
+        "group": "user_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": 91
+      },
+      {
+        "name": "user_int_feats_92",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_93",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_94",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_95",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_96",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_97",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_98",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_99",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_100",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_101",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_102",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_103",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_104",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_105",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_106",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_107",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_108",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_int_feats_109",
+        "role": "feature",
+        "group": "user_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_61",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_62",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_63",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_64",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_65",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_66",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_87",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_89",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_90",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "user_dense_feats_91",
+        "role": "feature",
+        "group": "user_dense",
+        "dtype": "list<element: float not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_5",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_6",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_7",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_8",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_9",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_10",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_11",
+        "role": "feature",
+        "group": "item_list",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_12",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_13",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_16",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_81",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_83",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_84",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "item_int_feats_85",
+        "role": "feature",
+        "group": "item_scalar",
+        "dtype": "int64",
+        "is_sequence": false,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_38",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_39",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_40",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_41",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_42",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_43",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_44",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_45",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_a_seq_46",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_67",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_68",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_69",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_70",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_71",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_72",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_73",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_74",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_75",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_76",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_77",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_78",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_79",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_b_seq_88",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_27",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_28",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_29",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_30",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_31",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_32",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_33",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_34",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_35",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_36",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_37",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_c_seq_47",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_17",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_18",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_19",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_20",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_21",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_22",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_23",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_24",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_25",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      },
+      {
+        "name": "domain_d_seq_26",
+        "role": "feature",
+        "group": "domain_seq",
+        "dtype": "list<element: int64 not null>",
+        "is_sequence": true,
+        "paired_feature_id": null
+      }
+    ]
+  },
+  "label_distribution": {
+    "1": 876,
+    "2": 124
+  },
+  "label_mapping": {
+    "1": 0,
+    "2": 1
+  },
+  "label_mapping_error": null,
+  "time_analysis": {
+    "label_time_col": "label_time",
+    "timestamp_col": "timestamp",
+    "label_time": {
+      "exists": true,
+      "non_null_ratio": 1.0,
+      "min": 1772725027,
+      "max": 1772725910,
+      "nunique": 553
+    },
+    "timestamp": {
+      "exists": true,
+      "non_null_ratio": 1.0,
+      "min": 1772725000,
+      "max": 1772725781,
+      "nunique": 501
+    },
+    "pairwise": {
+      "both_non_null_ratio": 1.0,
+      "label_ge_timestamp_ratio": 1.0,
+      "mean_diff": 228.458,
+      "median_diff": 191.5
+    }
+  },
+  "list_feature_stats": {
+    "user_int_feats_15": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 13,
+      "mean": 3.232,
+      "p95": 8.0,
+      "null_ratio": 0.139
+    },
+    "user_int_feats_60": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 2,
+      "mean": 0.617,
+      "p95": 2.0,
+      "null_ratio": 0.592
+    },
+    "user_int_feats_62": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 5,
+      "mean": 2.114,
+      "p95": 4.0,
+      "null_ratio": 0.07
+    },
+    "user_int_feats_63": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 11,
+      "mean": 2.555,
+      "p95": 6.0,
+      "null_ratio": 0.07
+    },
+    "user_int_feats_64": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 18,
+      "mean": 3.822,
+      "p95": 9.0,
+      "null_ratio": 0.07
+    },
+    "user_int_feats_65": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 49,
+      "mean": 5.713,
+      "p95": 17.0,
+      "null_ratio": 0.08
+    },
+    "user_int_feats_66": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 66,
+      "mean": 7.139,
+      "p95": 21.049999999999955,
+      "null_ratio": 0.086
+    },
+    "user_int_feats_80": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 5,
+      "mean": 1.158,
+      "p95": 3.0,
+      "null_ratio": 0.2
+    },
+    "user_int_feats_89": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 10,
+      "mean": 9.45,
+      "p95": 10.0,
+      "null_ratio": 0.055
+    },
+    "user_int_feats_90": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 10,
+      "mean": 9.09,
+      "p95": 10.0,
+      "null_ratio": 0.091
+    },
+    "user_int_feats_91": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 10,
+      "mean": 5.5,
+      "p95": 10.0,
+      "null_ratio": 0.45
+    },
+    "user_dense_feats_61": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 256,
+      "mean": 255.488,
+      "p95": 256.0,
+      "null_ratio": 0.002
+    },
+    "user_dense_feats_62": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 5,
+      "mean": 2.114,
+      "p95": 4.0,
+      "null_ratio": 0.07
+    },
+    "user_dense_feats_63": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 11,
+      "mean": 2.555,
+      "p95": 6.0,
+      "null_ratio": 0.07
+    },
+    "user_dense_feats_64": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 18,
+      "mean": 3.822,
+      "p95": 9.0,
+      "null_ratio": 0.07
+    },
+    "user_dense_feats_65": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 49,
+      "mean": 5.713,
+      "p95": 17.0,
+      "null_ratio": 0.08
+    },
+    "user_dense_feats_66": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 66,
+      "mean": 7.139,
+      "p95": 21.049999999999955,
+      "null_ratio": 0.086
+    },
+    "user_dense_feats_87": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 320,
+      "mean": 315.2,
+      "p95": 320.0,
+      "null_ratio": 0.015
+    },
+    "user_dense_feats_89": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 10,
+      "mean": 9.45,
+      "p95": 10.0,
+      "null_ratio": 0.055
+    },
+    "user_dense_feats_90": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 10,
+      "mean": 9.09,
+      "p95": 10.0,
+      "null_ratio": 0.091
+    },
+    "user_dense_feats_91": {
+      "kind": "list_float",
+      "count": 1000,
+      "min": 0,
+      "max": 10,
+      "mean": 5.5,
+      "p95": 10.0,
+      "null_ratio": 0.45
+    },
+    "item_int_feats_11": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 20,
+      "mean": 2.086,
+      "p95": 9.0,
+      "null_ratio": 0.439
+    },
+    "domain_a_seq_38": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_39": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_40": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_41": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_42": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_43": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_44": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_45": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_a_seq_46": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1888,
+      "mean": 701.086,
+      "p95": 1673.1499999999999,
+      "null_ratio": 0.005
+    },
+    "domain_b_seq_67": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_68": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_69": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_70": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_71": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_72": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_73": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_74": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_75": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_76": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_77": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_78": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_79": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_b_seq_88": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 1952,
+      "mean": 570.758,
+      "p95": 1563.1499999999999,
+      "null_ratio": 0.012
+    },
+    "domain_c_seq_27": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_28": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_29": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_30": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_31": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_32": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_33": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_34": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_35": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_36": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_37": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_c_seq_47": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3894,
+      "mean": 449.431,
+      "p95": 1214.2499999999998,
+      "null_ratio": 0.002
+    },
+    "domain_d_seq_17": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_18": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_19": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_20": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_21": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_22": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_23": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_24": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_25": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    },
+    "domain_d_seq_26": {
+      "kind": "list_int",
+      "count": 1000,
+      "min": 0,
+      "max": 3951,
+      "mean": 1099.859,
+      "p95": 2451.1,
+      "null_ratio": 0.08
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "selected_time_col": "label_time",
+  "fallback_fill_count": 0,
+  "train_rows": 800,
+  "valid_rows": 200,
+  "num_rows": 1000,
+  "train_time_min": 1772725027,
+  "train_time_max": 1772725686,
+  "valid_time_min": 1772725687,
+  "valid_time_max": 1772725910,
+  "time_analysis": {
+    "label_time_col": "label_time",
+    "timestamp_col": "timestamp",
+    "label_time": {
+      "exists": true,
+      "non_null_ratio": 1.0,
+      "min": 1772725027,
+      "max": 1772725910,
+      "nunique": 553
+    },
+    "timestamp": {
+      "exists": true,
+      "non_null_ratio": 1.0,
+      "min": 1772725000,
+      "max": 1772725781,
+      "nunique": 501
+    },
+    "pairwise": {
+      "both_non_null_ratio": 1.0,
+      "label_ge_timestamp_ratio": 1.0,
+      "mean_diff": 228.458,
+      "median_diff": 191.5
+    }
+  },
+  "stage_by_row_path": "D:\\rec\\data\\artifacts\\split_stage_by_row.npy",
+  "stage_codes": {
+    "train": 0,
+    "valid": 1
+  },
+  "label_mapping": {
+    "1": 0,
+    "2": 1
+  }
+}

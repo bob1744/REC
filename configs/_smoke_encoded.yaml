@@ -1,0 +1,7 @@
+train:
+  epochs: 1
+data:
+  data_mode: encoded
+  batch_size: 32
+  scan_batch_rows: 256
+  encoded_shard_rows: 128

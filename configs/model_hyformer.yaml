@@ -1,0 +1,11 @@
+model:
+  name: hyformer
+  embedding_dim: 32
+  hidden_dims: [256, 128]
+  dropout: 0.2
+  hyformer:
+    num_layers: 2
+    num_heads: 4
+    num_global_tokens: 3
+    query_boosting_tokens: 16
+    sequence_encoder: longer

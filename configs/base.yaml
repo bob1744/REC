@@ -1,0 +1,62 @@
+project_name: taac2026_demo_baseline
+seed: 42
+
+paths:
+  raw_data_path: data/raw/demo_1000.parquet
+  artifact_dir: data/artifacts
+  processed_dir: data/processed
+  output_dir: outputs
+  log_dir: outputs/logs
+  checkpoint_dir: outputs/checkpoints
+  report_dir: outputs/reports
+
+data:
+  data_mode: raw
+  label_col: label_type
+  label_time_col: label_time
+  timestamp_col: timestamp
+  valid_ratio: 0.2
+  max_list_len: 20
+  max_seq_len: 50
+  dense_pad_cap: 64
+  dense_pad_strategy: p95
+  scan_batch_rows: 50000
+  encoded_shard_rows: 100000
+  vocab_min_count: 1
+  scalar_vocab_max_size: 200000
+  list_vocab_max_size: 200000
+  seq_vocab_max_size: 300000
+  rare_token_strategy: oov
+  scalar_rare_token_strategy: oov
+  list_rare_token_strategy: oov
+  seq_rare_token_strategy: hash
+  hash_bucket_size: 100000
+  dense_storage_dtype: float16
+  raw_in_memory_max_rows: 100000
+  batch_size: 64
+  num_workers: 0
+  pin_memory: false
+  prefetch_batches: 2
+
+model:
+  backbone: mlp
+  embedding_dim: 32
+  hidden_dims: [256, 128]
+  dropout: 0.2
+
+train:
+  epochs: 10
+  learning_rate: 0.001
+  weight_decay: 0.00001
+  scheduler: none
+  monitor: valid_auc
+  monitor_mode: max
+  early_stopping_patience: 3
+  device: auto
+
+runtime:
+  save_best_only: false
+
+metrics:
+  compute_uauc: false
+  group_key: user_id

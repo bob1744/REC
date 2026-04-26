@@ -1,0 +1,11 @@
+model:
+  name: onetrans
+  embedding_dim: 32
+  hidden_dims: [256, 128]
+  dropout: 0.2
+  onetrans:
+    num_layers: 2
+    num_heads: 4
+    num_ns_tokens: 16
+    pyramid_merge_factor: 2
+    use_mixed_parameterization: true

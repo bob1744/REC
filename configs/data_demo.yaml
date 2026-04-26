@@ -1,0 +1,6 @@
+paths:
+  raw_data_path: data/raw/demo_1000.parquet
+
+data:
+  batch_size: 32
+  valid_ratio: 0.2

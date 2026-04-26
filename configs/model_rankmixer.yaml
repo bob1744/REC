@@ -1,0 +1,17 @@
+model:
+  name: rankmixer
+  embedding_dim: 32
+  hidden_dims: [128, 64]
+  dropout: 0.2
+  rankmixer:
+    num_tokens: 16
+    num_layers: 2
+    num_heads: 4
+    ffn_hidden_dim: 128
+    use_sparse_moe: false
+
+train:
+  learning_rate: 0.0003
+  weight_decay: 0.0005
+  scheduler: reduce_on_plateau
+  early_stopping_patience: 4

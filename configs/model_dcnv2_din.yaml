@@ -1,0 +1,26 @@
+model:
+  name: dcnv2_din
+  backbone: dcnv2
+  embedding_dim: 24
+  hidden_dims: [128, 64]
+  dropout: 0.3
+  cross_num_layers: 3
+  dcn_structure: parallel
+  cross_parameterization: matrix
+  cross_low_rank_dim: null
+  din_hidden_dims: [64, 32]
+  din:
+    sequence_source: domain_event
+  paired_token_fusion:
+    enabled: true
+    fusion: concat_linear
+
+train:
+  learning_rate: 0.0003
+  weight_decay: 0.0005
+  scheduler: reduce_on_plateau
+  early_stopping_patience: 4
+
+metrics:
+  compute_uauc: true
+  group_key: user_id

@@ -1,0 +1,5 @@
+train:
+  epochs: 1
+data:
+  data_mode: raw
+  batch_size: 32

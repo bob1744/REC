@@ -1,0 +1,36 @@
+# Python / local environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE / OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Training outputs and caches
+outputs/
+logs/
+runs/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Local datasets and generated shards
+data/raw/
+data/encoded/
+data/cache/
+*.parquet
+*.arrow
+*.npy
+*.npz
+
+# Temporary submission bundles
+submissions/**/*.zip
+submissions/**/*.tar
+submissions/**/*.tar.gz
+

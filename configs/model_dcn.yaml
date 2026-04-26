@@ -1,0 +1,15 @@
+model:
+  name: dcn
+  backbone: dcn
+  embedding_dim: 24
+  hidden_dims: [128, 64]
+  dropout: 0.35
+  cross_num_layers: 3
+  dcn_structure: parallel
+  cross_parameterization: vector
+
+train:
+  learning_rate: 0.0003
+  weight_decay: 0.0005
+  scheduler: reduce_on_plateau
+  early_stopping_patience: 4

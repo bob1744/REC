@@ -1,0 +1,27 @@
+model:
+  name: rankmixer_longer
+  embedding_dim: 32
+  hidden_dims: [256, 128]
+  dropout: 0.2
+  event_tokenizer:
+    fusion: concat_linear
+    same_domain_event_aligned: true
+  rankmixer:
+    num_tokens: 16
+    num_layers: 2
+    num_heads: 4
+    ffn_hidden_dim: 128
+    use_sparse_moe: false
+  longer:
+    max_sequence_len: 1000
+    num_global_tokens: 2
+    token_merge_factor: 4
+    num_layers: 2
+    num_heads: 4
+    ffn_hidden_dim: 128
+
+train:
+  learning_rate: 0.0003
+  weight_decay: 0.0005
+  scheduler: reduce_on_plateau
+  early_stopping_patience: 4

@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "signature": "6ba2919445aa75e1fa043527b09c35d4810e8ab2",
+  "raw_data_path": "D:\\rec\\data\\raw\\demo_1000.parquet",
+  "artifact_dir": "D:\\rec\\data\\artifacts",
+  "encoded_root": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa",
+  "stages": {
+    "train": {
+      "num_rows": 800,
+      "num_shards": 4,
+      "shards": [
+        {
+          "rows": 201,
+          "paths": {
+            "scalar_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_scalar_int.npy",
+            "list_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_list_int.npy",
+            "list_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_list_mask.npy",
+            "seq_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_seq_int.npy",
+            "seq_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_seq_mask.npy",
+            "dense": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_dense.npy",
+            "label": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_label.npy"
+          },
+          "meta_paths": {
+            "user_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_meta_user_id.npy",
+            "item_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_meta_item_id.npy",
+            "time": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_meta_time.npy",
+            "row_index": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00000_meta_row_index.npy"
+          }
+        },
+        {
+          "rows": 209,
+          "paths": {
+            "scalar_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_scalar_int.npy",
+            "list_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_list_int.npy",
+            "list_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_list_mask.npy",
+            "seq_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_seq_int.npy",
+            "seq_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_seq_mask.npy",
+            "dense": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_dense.npy",
+            "label": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_label.npy"
+          },
+          "meta_paths": {
+            "user_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_meta_user_id.npy",
+            "item_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_meta_item_id.npy",
+            "time": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_meta_time.npy",
+            "row_index": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00001_meta_row_index.npy"
+          }
+        },
+        {
+          "rows": 203,
+          "paths": {
+            "scalar_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_scalar_int.npy",
+            "list_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_list_int.npy",
+            "list_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_list_mask.npy",
+            "seq_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_seq_int.npy",
+            "seq_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_seq_mask.npy",
+            "dense": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_dense.npy",
+            "label": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_label.npy"
+          },
+          "meta_paths": {
+            "user_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_meta_user_id.npy",
+            "item_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_meta_item_id.npy",
+            "time": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_meta_time.npy",
+            "row_index": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00002_meta_row_index.npy"
+          }
+        },
+        {
+          "rows": 187,
+          "paths": {
+            "scalar_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_scalar_int.npy",
+            "list_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_list_int.npy",
+            "list_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_list_mask.npy",
+            "seq_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_seq_int.npy",
+            "seq_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_seq_mask.npy",
+            "dense": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_dense.npy",
+            "label": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_label.npy"
+          },
+          "meta_paths": {
+            "user_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_meta_user_id.npy",
+            "item_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_meta_item_id.npy",
+            "time": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_meta_time.npy",
+            "row_index": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\train\\shard_00003_meta_row_index.npy"
+          }
+        }
+      ]
+    },
+    "valid": {
+      "num_rows": 200,
+      "num_shards": 2,
+      "shards": [
+        {
+          "rows": 155,
+          "paths": {
+            "scalar_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_scalar_int.npy",
+            "list_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_list_int.npy",
+            "list_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_list_mask.npy",
+            "seq_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_seq_int.npy",
+            "seq_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_seq_mask.npy",
+            "dense": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_dense.npy",
+            "label": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_label.npy"
+          },
+          "meta_paths": {
+            "user_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_meta_user_id.npy",
+            "item_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_meta_item_id.npy",
+            "time": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_meta_time.npy",
+            "row_index": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00000_meta_row_index.npy"
+          }
+        },
+        {
+          "rows": 45,
+          "paths": {
+            "scalar_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_scalar_int.npy",
+            "list_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_list_int.npy",
+            "list_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_list_mask.npy",
+            "seq_int": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_seq_int.npy",
+            "seq_mask": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_seq_mask.npy",
+            "dense": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_dense.npy",
+            "label": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_label.npy"
+          },
+          "meta_paths": {
+            "user_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_meta_user_id.npy",
+            "item_id": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_meta_item_id.npy",
+            "time": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_meta_time.npy",
+            "row_index": "D:\\rec\\data\\processed\\encoded\\6ba2919445aa\\valid\\shard_00001_meta_row_index.npy"
+          }
+        }
+      ]
+    }
+  }
+}
