@@ -34,3 +34,6 @@ submissions/**/*.zip
 submissions/**/*.tar
 submissions/**/*.tar.gz
 
+# Local platform automation state
+tools/taac_platform/browser-profile/
+tools/taac_platform/logs/
