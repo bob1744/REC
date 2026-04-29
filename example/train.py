@@ -38,6 +38,23 @@ def build_feature_specs(
     return specs
 
 
+def build_int_feature_layout(
+    schema: FeatureSchema,
+    per_position_vocab_sizes: List[int],
+) -> List[Tuple[int, int, int, int]]:
+    """Build [(fid, vocab_size, offset, length), ...] from an int schema."""
+    layout: List[Tuple[int, int, int, int]] = []
+    for fid, offset, length in schema.entries:
+        vs = max(per_position_vocab_sizes[offset:offset + length])
+        layout.append((fid, vs, offset, length))
+    return layout
+
+
+def build_dense_feature_layout(schema: FeatureSchema) -> List[Tuple[int, int, int]]:
+    """Build [(fid, offset, length), ...] from a dense schema."""
+    return [(fid, offset, length) for fid, offset, length in schema.entries]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="PCVRHyFormer Training")
 
@@ -193,6 +210,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--item_ns_tokens', type=int, default=0,
                         help='Number of item NS tokens in rankmixer mode '
                              '(0 = automatically use the number of item groups)')
+    parser.add_argument('--use_user_semantic_tokens', action='store_true',
+                        help='Enable aligned user int/dense semantic tokens for '
+                             'user_int_feats/user_dense_feats 62-66 and 89-91')
 
     args = parser.parse_args()
 
@@ -272,6 +292,10 @@ def main() -> None:
         pcvr_dataset.user_int_schema, pcvr_dataset.user_int_vocab_sizes)
     item_int_feature_specs = build_feature_specs(
         pcvr_dataset.item_int_schema, pcvr_dataset.item_int_vocab_sizes)
+    user_int_feature_layout = build_int_feature_layout(
+        pcvr_dataset.user_int_schema, pcvr_dataset.user_int_vocab_sizes)
+    user_dense_feature_layout = build_dense_feature_layout(
+        pcvr_dataset.user_dense_schema)
 
     model_args = {
         "user_int_feature_specs": user_int_feature_specs,
@@ -281,6 +305,8 @@ def main() -> None:
         "seq_vocab_sizes": pcvr_dataset.seq_domain_vocab_sizes,
         "user_ns_groups": user_ns_groups,
         "item_ns_groups": item_ns_groups,
+        "user_int_feature_layout": user_int_feature_layout,
+        "user_dense_feature_layout": user_dense_feature_layout,
         "d_model": args.d_model,
         "emb_dim": args.emb_dim,
         "num_queries": args.num_queries,
@@ -301,6 +327,7 @@ def main() -> None:
         "ns_tokenizer_type": args.ns_tokenizer_type,
         "user_ns_tokens": args.user_ns_tokens,
         "item_ns_tokens": args.item_ns_tokens,
+        "use_user_semantic_tokens": args.use_user_semantic_tokens,
     }
 
     model = PCVRHyFormer(**model_args).to(args.device)

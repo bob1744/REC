@@ -68,6 +68,7 @@ _FALLBACK_MODEL_CFG = {
     'ns_tokenizer_type': 'rankmixer',
     'user_ns_tokens': 0,
     'item_ns_tokens': 0,
+    'use_user_semantic_tokens': False,
 }
 
 _FALLBACK_SEQ_MAX_LENS = 'seq_a:256,seq_b:256,seq_c:512,seq_d:512'
@@ -92,6 +93,23 @@ def build_feature_specs(
         vs = max(per_position_vocab_sizes[offset:offset + length])
         specs.append((vs, offset, length))
     return specs
+
+
+def build_int_feature_layout(
+    schema: FeatureSchema,
+    per_position_vocab_sizes: List[int],
+) -> List[Tuple[int, int, int, int]]:
+    """Build [(fid, vocab_size, offset, length), ...] from an int schema."""
+    layout: List[Tuple[int, int, int, int]] = []
+    for fid, offset, length in schema.entries:
+        vs = max(per_position_vocab_sizes[offset:offset + length])
+        layout.append((fid, vs, offset, length))
+    return layout
+
+
+def build_dense_feature_layout(schema: FeatureSchema) -> List[Tuple[int, int, int]]:
+    """Build [(fid, offset, length), ...] from a dense schema."""
+    return [(fid, offset, length) for fid, offset, length in schema.entries]
 
 
 def _parse_seq_max_lens(sml_str: str) -> Dict[str, int]:
@@ -219,6 +237,10 @@ def build_model(
         dataset.user_int_schema, dataset.user_int_vocab_sizes)
     item_int_feature_specs = build_feature_specs(
         dataset.item_int_schema, dataset.item_int_vocab_sizes)
+    user_int_feature_layout = build_int_feature_layout(
+        dataset.user_int_schema, dataset.user_int_vocab_sizes)
+    user_dense_feature_layout = build_dense_feature_layout(
+        dataset.user_dense_schema)
 
     logging.info(f"Building PCVRHyFormer with cfg: {model_cfg}")
     model = PCVRHyFormer(
@@ -229,6 +251,8 @@ def build_model(
         seq_vocab_sizes=dataset.seq_domain_vocab_sizes,
         user_ns_groups=user_ns_groups,
         item_ns_groups=item_ns_groups,
+        user_int_feature_layout=user_int_feature_layout,
+        user_dense_feature_layout=user_dense_feature_layout,
         **model_cfg,
     ).to(device)
 

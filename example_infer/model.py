@@ -1189,6 +1189,162 @@ class RankMixerNSTokenizer(nn.Module):
         return torch.cat(tokens, dim=1)  # (B, num_ns_tokens, d_model)
 
 
+class UserAlignedFeatureTokenizer(nn.Module):
+    """Builds semantic user tokens from aligned int-list and dense-list fields."""
+
+    PAIRED_FIDS = (62, 63, 64, 65, 66)
+    PROFILE_FIDS = (89, 90, 91)
+    PROFILE_LEN = 10
+
+    def __init__(
+        self,
+        user_int_feature_layout: List[Tuple[int, int, int, int]],
+        user_dense_feature_layout: List[Tuple[int, int, int]],
+        emb_dim: int,
+        d_model: int,
+    ) -> None:
+        super().__init__()
+        self.emb_dim = emb_dim
+        self.d_model = d_model
+        self.paired_fids = list(self.PAIRED_FIDS)
+        self.profile_fids = list(self.PROFILE_FIDS)
+        self.num_tokens = len(self.paired_fids) + len(self.profile_fids)
+
+        self.int_layout = {
+            int(fid): (int(vocab_size), int(offset), int(length))
+            for fid, vocab_size, offset, length in user_int_feature_layout
+        }
+        self.dense_layout = {
+            int(fid): (int(offset), int(length))
+            for fid, offset, length in user_dense_feature_layout
+        }
+        self._validate_layout()
+
+        self.paired_id_embs = nn.ModuleList([
+            nn.Embedding(self.int_layout[fid][0] + 1, emb_dim, padding_idx=0)
+            for fid in self.paired_fids
+        ])
+        self.profile_id_embs = nn.ModuleList([
+            nn.Embedding(self.int_layout[fid][0] + 1, emb_dim, padding_idx=0)
+            for fid in self.profile_fids
+        ])
+        self.paired_fid_emb = nn.Embedding(len(self.paired_fids), emb_dim)
+        self.profile_fid_emb = nn.Embedding(len(self.profile_fids), emb_dim)
+        self.profile_pos_emb = nn.Embedding(self.PROFILE_LEN, emb_dim)
+
+        self.paired_value_proj = nn.Sequential(
+            nn.Linear(1, emb_dim),
+            nn.SiLU(),
+            nn.Linear(emb_dim, emb_dim),
+        )
+        self.profile_value_proj = nn.Sequential(
+            nn.Linear(1, emb_dim),
+            nn.SiLU(),
+            nn.Linear(emb_dim, emb_dim),
+        )
+        self.paired_fusion = nn.Sequential(
+            nn.Linear(emb_dim * 3, d_model),
+            nn.LayerNorm(d_model),
+        )
+        self.profile_fusion = nn.Sequential(
+            nn.Linear(emb_dim * 4, d_model),
+            nn.LayerNorm(d_model),
+        )
+
+        logging.info(
+            f"UserAlignedFeatureTokenizer: paired={len(self.paired_fids)}, "
+            f"profile={len(self.profile_fids)}, tokens={self.num_tokens}"
+        )
+
+    def _validate_layout(self) -> None:
+        required = self.paired_fids + self.profile_fids
+        for fid in required:
+            if fid not in self.int_layout:
+                raise ValueError(f"user_int_feats_{fid} missing from user_int_feature_layout")
+            if fid not in self.dense_layout:
+                raise ValueError(f"user_dense_feats_{fid} missing from user_dense_feature_layout")
+
+            vocab_size, _, int_len = self.int_layout[fid]
+            _, dense_len = self.dense_layout[fid]
+            if vocab_size <= 0:
+                raise ValueError(f"user_int_feats_{fid} has invalid vocab_size={vocab_size}")
+            if int_len != dense_len:
+                raise ValueError(
+                    f"user_int_feats_{fid} length={int_len} does not match "
+                    f"user_dense_feats_{fid} length={dense_len}"
+                )
+            if fid in self.profile_fids and int_len != self.PROFILE_LEN:
+                raise ValueError(
+                    f"user_int_feats_{fid} length={int_len}; expected {self.PROFILE_LEN}"
+                )
+
+    @staticmethod
+    def _masked_mean(x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        weight = mask.float().unsqueeze(-1)
+        denom = weight.sum(dim=1).clamp(min=1.0)
+        return (x * weight).sum(dim=1) / denom
+
+    def _paired_tokens(
+        self,
+        user_int_feats: torch.Tensor,
+        user_dense_feats: torch.Tensor,
+    ) -> List[torch.Tensor]:
+        tokens = []
+        for idx, fid in enumerate(self.paired_fids):
+            _, int_offset, length = self.int_layout[fid]
+            dense_offset, _ = self.dense_layout[fid]
+            ids = user_int_feats[:, int_offset:int_offset + length].long()
+            vals = user_dense_feats[:, dense_offset:dense_offset + length].float()
+
+            id_emb = self.paired_id_embs[idx](ids)
+            val_emb = self.paired_value_proj(torch.log1p(vals.clamp(min=0.0)).unsqueeze(-1))
+            fid_ids = torch.full((ids.shape[0], length), idx, device=ids.device, dtype=torch.long)
+            fid_emb = self.paired_fid_emb(fid_ids)
+
+            pair = torch.cat([id_emb, val_emb, fid_emb], dim=-1)
+            pair = F.silu(self.paired_fusion(pair))
+            token = self._masked_mean(pair, ids != 0)
+            tokens.append(token.unsqueeze(1))
+        return tokens
+
+    def _profile_tokens(
+        self,
+        user_int_feats: torch.Tensor,
+        user_dense_feats: torch.Tensor,
+    ) -> List[torch.Tensor]:
+        tokens = []
+        pos_ids = torch.arange(self.PROFILE_LEN, device=user_int_feats.device)
+        pos_emb = self.profile_pos_emb(pos_ids).unsqueeze(0)
+        for idx, fid in enumerate(self.profile_fids):
+            _, int_offset, length = self.int_layout[fid]
+            dense_offset, _ = self.dense_layout[fid]
+            ids = user_int_feats[:, int_offset:int_offset + length].long()
+            vals = user_dense_feats[:, dense_offset:dense_offset + length].float()
+
+            id_emb = self.profile_id_embs[idx](ids + 1)
+            signed_vals = torch.sign(vals) * torch.log1p(vals.abs())
+            val_emb = self.profile_value_proj(signed_vals.unsqueeze(-1))
+            fid_ids = torch.full((ids.shape[0], length), idx, device=ids.device, dtype=torch.long)
+            fid_emb = self.profile_fid_emb(fid_ids)
+
+            slot = torch.cat([id_emb, val_emb, pos_emb.expand(ids.shape[0], -1, -1), fid_emb], dim=-1)
+            slot = F.silu(self.profile_fusion(slot))
+            token = slot.mean(dim=1)
+            empty = (ids.sum(dim=1) == 0) & (vals.abs().sum(dim=1) == 0)
+            token = token.masked_fill(empty.unsqueeze(-1), 0.0)
+            tokens.append(token.unsqueeze(1))
+        return tokens
+
+    def forward(
+        self,
+        user_int_feats: torch.Tensor,
+        user_dense_feats: torch.Tensor,
+    ) -> torch.Tensor:
+        tokens = self._paired_tokens(user_int_feats, user_dense_feats)
+        tokens.extend(self._profile_tokens(user_int_feats, user_dense_feats))
+        return torch.cat(tokens, dim=1)
+
+
 class PCVRHyFormer(nn.Module):
     """PCVRHyFormer model for post-click conversion rate prediction.
 
@@ -1207,6 +1363,8 @@ class PCVRHyFormer(nn.Module):
         # NS grouping config (grouped by fid index)
         user_ns_groups: List[List[int]],
         item_ns_groups: List[List[int]],
+        user_int_feature_layout: Optional[List[Tuple[int, int, int, int]]] = None,
+        user_dense_feature_layout: Optional[List[Tuple[int, int, int]]] = None,
         # Model hyperparameters
         d_model: int = 64,
         emb_dim: int = 64,
@@ -1229,6 +1387,7 @@ class PCVRHyFormer(nn.Module):
         ns_tokenizer_type: str = 'rankmixer',
         user_ns_tokens: int = 0,
         item_ns_tokens: int = 0,
+        use_user_semantic_tokens: bool = False,
     ) -> None:
         super().__init__()
 
@@ -1244,6 +1403,7 @@ class PCVRHyFormer(nn.Module):
         self.emb_skip_threshold = emb_skip_threshold
         self.seq_id_threshold = seq_id_threshold
         self.ns_tokenizer_type = ns_tokenizer_type
+        self.use_user_semantic_tokens = use_user_semantic_tokens
 
         # ================== NS Tokens Construction ==================
 
@@ -1311,8 +1471,26 @@ class PCVRHyFormer(nn.Module):
                 nn.LayerNorm(d_model),
             )
 
+        self.has_user_semantic = bool(use_user_semantic_tokens)
+        if self.has_user_semantic:
+            if user_int_feature_layout is None or user_dense_feature_layout is None:
+                raise ValueError(
+                    "use_user_semantic_tokens=True requires user_int_feature_layout "
+                    "and user_dense_feature_layout"
+                )
+            self.user_semantic_tokenizer = UserAlignedFeatureTokenizer(
+                user_int_feature_layout=user_int_feature_layout,
+                user_dense_feature_layout=user_dense_feature_layout,
+                emb_dim=emb_dim,
+                d_model=d_model,
+            )
+            num_user_semantic = self.user_semantic_tokenizer.num_tokens
+        else:
+            num_user_semantic = 0
+
         # Total NS token count
         self.num_ns = (num_user_ns + (1 if self.has_user_dense else 0)
+                       + num_user_semantic
                        + num_item_ns + (1 if self.has_item_dense else 0))
 
         # ================== Check d_model % T == 0 constraint (full mode only) ==================
@@ -1462,6 +1640,13 @@ class PCVRHyFormer(nn.Module):
             for emb in tokenizer.embs:
                 nn.init.xavier_normal_(emb.weight.data)
                 emb.weight.data[0, :] = 0
+
+        if self.has_user_semantic:
+            for module in self.user_semantic_tokenizer.modules():
+                if isinstance(module, nn.Embedding):
+                    nn.init.xavier_normal_(module.weight.data)
+                    if module.padding_idx is not None:
+                        module.weight.data[module.padding_idx, :] = 0
 
         if self.num_time_buckets > 0:
             nn.init.xavier_normal_(self.time_embedding.weight.data)
@@ -1631,22 +1816,32 @@ class PCVRHyFormer(nn.Module):
 
         return output
 
-    def forward(self, inputs: ModelInput) -> torch.Tensor:
-        """Runs the forward pass of the PCVRHyFormer model."""
-        # 1. NS tokens: grouped projection
-        user_ns = self.user_ns_tokenizer(inputs.user_int_feats)   # (B, num_user_groups, D)
-        item_ns = self.item_ns_tokenizer(inputs.item_int_feats)   # (B, num_item_groups, D)
+    def _build_ns_tokens(self, inputs: ModelInput) -> torch.Tensor:
+        """Builds non-sequence tokens in the fixed model order."""
+        user_ns = self.user_ns_tokenizer(inputs.user_int_feats)
+        item_ns = self.item_ns_tokenizer(inputs.item_int_feats)
 
         ns_parts = [user_ns]
         if self.has_user_dense:
-            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)  # (B, 1, D)
+            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)
             ns_parts.append(user_dense_tok)
+        if self.has_user_semantic:
+            user_semantic = self.user_semantic_tokenizer(
+                inputs.user_int_feats,
+                inputs.user_dense_feats,
+            )
+            ns_parts.append(user_semantic)
         ns_parts.append(item_ns)
         if self.has_item_dense:
-            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)  # (B, 1, D)
+            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)
             ns_parts.append(item_dense_tok)
 
-        ns_tokens = torch.cat(ns_parts, dim=1)  # (B, num_ns, D)
+        return torch.cat(ns_parts, dim=1)
+
+    def forward(self, inputs: ModelInput) -> torch.Tensor:
+        """Runs the forward pass of the PCVRHyFormer model."""
+        # 1. NS tokens: rankmixer/group, dense, semantic, item tokens
+        ns_tokens = self._build_ns_tokens(inputs)
 
         # 2. Embed each sequence domain (dynamic)
         seq_tokens_list = []
@@ -1677,19 +1872,7 @@ class PCVRHyFormer(nn.Module):
     def predict(self, inputs: ModelInput) -> Tuple[torch.Tensor, torch.Tensor]:
         """Runs inference without dropout, returning both logits and embeddings."""
         # Reuses forward logic but without dropout
-        user_ns = self.user_ns_tokenizer(inputs.user_int_feats)
-        item_ns = self.item_ns_tokenizer(inputs.item_int_feats)
-
-        ns_parts = [user_ns]
-        if self.has_user_dense:
-            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)
-            ns_parts.append(user_dense_tok)
-        ns_parts.append(item_ns)
-        if self.has_item_dense:
-            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)
-            ns_parts.append(item_dense_tok)
-
-        ns_tokens = torch.cat(ns_parts, dim=1)
+        ns_tokens = self._build_ns_tokens(inputs)
 
         seq_tokens_list = []
         seq_masks_list = []
