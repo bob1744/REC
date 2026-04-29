@@ -19,6 +19,7 @@ from typing import List, Tuple
 import torch
 
 from utils import set_seed, EarlyStopping, create_logger
+from analyze_train_data import log_train_data_profile
 from dataset import FeatureSchema, get_pcvr_data, NUM_TIME_BUCKETS
 from model import PCVRHyFormer
 from trainer import PCVRHyFormerRankingTrainer
@@ -84,6 +85,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--seq_max_lens', type=str,
                         default='seq_a:256,seq_b:256,seq_c:512,seq_d:512',
                         help='Per-domain sequence truncation, format: seq_d:256,seq_c:128')
+    profile_group = parser.add_mutually_exclusive_group()
+    profile_group.add_argument('--profile_train_data', dest='profile_train_data',
+                               action='store_true',
+                               help='Log a lightweight raw training-data profile before training')
+    profile_group.add_argument('--no_profile_train_data', dest='profile_train_data',
+                               action='store_false',
+                               help='Disable the raw training-data profile')
+    parser.set_defaults(profile_train_data=True)
+    parser.add_argument('--profile_max_rows', type=int, default=50000,
+                        help='Maximum rows scanned by the training-data profile')
+    parser.add_argument('--profile_max_row_groups', type=int, default=8,
+                        help='Maximum Row Groups scanned by the training-data profile')
+    parser.add_argument('--profile_top_k', type=int, default=20,
+                        help='Number of top columns/features printed by the training-data profile')
 
     # Model hyperparameters.
     parser.add_argument('--d_model', type=int, default=64,
@@ -229,6 +244,19 @@ def main() -> None:
 
     if not os.path.exists(schema_path):
         raise FileNotFoundError(f"schema file not found at {schema_path}")
+
+    if args.profile_train_data:
+        log_train_data_profile(
+            data_dir=args.data_dir,
+            schema_path=schema_path,
+            valid_ratio=args.valid_ratio,
+            train_ratio=args.train_ratio,
+            max_rows=args.profile_max_rows,
+            max_row_groups=args.profile_max_row_groups,
+            top_k=args.profile_top_k,
+        )
+    else:
+        logging.info("Train data profile disabled by --no_profile_train_data")
 
     # Parse per-domain sequence-length overrides.
     seq_max_lens = {}
