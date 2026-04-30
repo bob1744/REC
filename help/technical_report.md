@@ -1,5 +1,7 @@
 # TAAC2026 官方 Baseline 开发手册
 
+> 本文件是面向人类理解的长版资料。agent 默认先读 `docs/PROJECT_CONTEXT.md`、`docs/CODE_STRUCTURE.md` 和 `docs/PLATFORM_CONTRACTS.md`。
+
 本文面向后续开发者和 coding agent，说明当前比赛主线 baseline 的代码组织、数据流、模型结构、训练/推理链路、已验证结果和后续优化方向。
 
 当前项目主线已经收敛到官方平台上传结构：

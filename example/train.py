@@ -67,6 +67,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--device', type=str,
                         default='cuda' if torch.cuda.is_available() else 'cpu',
                         help='Training device, e.g. cuda or cpu')
+    parser.add_argument('--amp_dtype', type=str, default='auto',
+                        choices=['auto', 'bf16', 'fp16', 'off'],
+                        help='Training mixed precision mode: '
+                             'auto = bf16 on supported CUDA devices, else fp16; '
+                             'bf16/fp16 force the requested CUDA autocast dtype; '
+                             'off = full precision training')
 
     # Data pipeline.
     parser.add_argument('--num_workers', type=int, default=16,
@@ -349,6 +355,7 @@ def main() -> None:
         schema_path=schema_path,
         ns_groups_path=args.ns_groups_json if args.ns_groups_json and os.path.exists(args.ns_groups_json) else None,
         eval_every_n_steps=args.eval_every_n_steps,
+        amp_dtype=args.amp_dtype,
         train_config=vars(args),
     )
 

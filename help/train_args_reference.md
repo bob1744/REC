@@ -1,5 +1,7 @@
 # PCVRHyFormer 训练脚本参数手册（example/train.py）
 
+> 本文件是面向人类理解的长版资料。agent 默认先读 `docs/CODE_STRUCTURE.md`，需要完整参数说明时再读本文。
+
 本文整理自 [example/train.py](../example/train.py) 的 `parse_args()`，覆盖全部可配置参数，并补充面向学习阶段的简要技术说明。
 
 ## 1. 使用方式
