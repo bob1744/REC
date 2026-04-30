@@ -8,6 +8,7 @@ import os
 import glob
 import shutil
 import logging
+from contextlib import nullcontext
 from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
@@ -57,6 +58,7 @@ class PCVRHyFormerRankingTrainer:
         schema_path: Optional[str] = None,
         ns_groups_path: Optional[str] = None,
         eval_every_n_steps: int = 0,
+        amp_dtype: str = 'auto',
         train_config: Optional[Dict[str, Any]] = None,
     ) -> None:
         self.model: nn.Module = model
@@ -107,10 +109,53 @@ class PCVRHyFormerRankingTrainer:
         self.ckpt_params: Dict[str, Any] = ckpt_params or {}
         self.eval_every_n_steps: int = eval_every_n_steps
         self.train_config: Optional[Dict[str, Any]] = train_config
+        self.amp_requested_dtype: str = amp_dtype
+        self.amp_enabled, self.amp_effective_dtype, self.amp_torch_dtype = (
+            self._resolve_amp_dtype(amp_dtype))
+        self.grad_scaler: Optional[Any] = None
+        if self.amp_enabled and self.amp_effective_dtype == 'fp16':
+            self.grad_scaler = torch.amp.GradScaler('cuda')
 
         logging.info(f"PCVRHyFormerRankingTrainer loss_type={loss_type}, "
                      f"focal_alpha={focal_alpha}, focal_gamma={focal_gamma}, "
                      f"reinit_sparse_after_epoch={reinit_sparse_after_epoch}")
+        logging.info("AMP training mode: requested=%s, enabled=%s, effective=%s, "
+                     "grad_scaler=%s",
+                     self.amp_requested_dtype, self.amp_enabled,
+                     self.amp_effective_dtype,
+                     self.grad_scaler is not None)
+
+    def _resolve_amp_dtype(
+        self, amp_dtype: str
+    ) -> Tuple[bool, str, Optional[torch.dtype]]:
+        """Resolve the requested training AMP mode for the current device."""
+        requested = amp_dtype.lower()
+        device_type = torch.device(self.device).type
+        if requested == 'off':
+            return False, 'off', None
+        if device_type != 'cuda':
+            logging.info("AMP disabled because device=%s is not CUDA", self.device)
+            return False, 'off', None
+
+        if requested == 'auto':
+            if torch.cuda.is_bf16_supported():
+                return True, 'bf16', torch.bfloat16
+            return True, 'fp16', torch.float16
+
+        if requested == 'bf16':
+            if torch.cuda.is_bf16_supported():
+                return True, 'bf16', torch.bfloat16
+            logging.warning("Requested --amp_dtype bf16, but CUDA device does "
+                            "not report bf16 support; falling back to fp16")
+            return True, 'fp16', torch.float16
+
+        return True, 'fp16', torch.float16
+
+    def _autocast_context(self) -> Any:
+        """Return the training autocast context, or a no-op when AMP is off."""
+        if not self.amp_enabled:
+            return nullcontext()
+        return torch.amp.autocast('cuda', dtype=self.amp_torch_dtype)
 
     def _build_step_dir_name(self, global_step: int, is_best: bool = False) -> str:
         """Build a checkpoint sub-directory name such as
@@ -409,23 +454,42 @@ class PCVRHyFormerRankingTrainer:
             self.sparse_optimizer.zero_grad()
 
         model_input = self._make_model_input(device_batch)
-        logits = self.model(model_input)  # (B, 1)
-        logits = logits.squeeze(-1)  # (B,)
+        with self._autocast_context():
+            logits = self.model(model_input)  # (B, 1)
+            logits = logits.squeeze(-1)  # (B,)
 
-        if self.loss_type == 'focal':
-            loss = sigmoid_focal_loss(logits, label, alpha=self.focal_alpha, gamma=self.focal_gamma)
+            if self.loss_type == 'focal':
+                loss = sigmoid_focal_loss(
+                    logits, label, alpha=self.focal_alpha,
+                    gamma=self.focal_gamma)
+            else:
+                loss = F.binary_cross_entropy_with_logits(logits, label)
+
+        loss_value = loss.item()
+
+        if self.grad_scaler is not None:
+            self.grad_scaler.scale(loss).backward()
+            self.grad_scaler.unscale_(self.dense_optimizer)
+            if self.sparse_optimizer is not None:
+                self.grad_scaler.unscale_(self.sparse_optimizer)
         else:
-            loss = F.binary_cross_entropy_with_logits(logits, label)
-        loss.backward()
+            loss.backward()
+
         # foreach=False: avoids a PyTorch _foreach_norm CUDA kernel bug observed
         # with certain tensor shapes in this project.
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=1.0, foreach=False)
 
-        self.dense_optimizer.step()
-        if self.sparse_optimizer is not None:
-            self.sparse_optimizer.step()
+        if self.grad_scaler is not None:
+            self.grad_scaler.step(self.dense_optimizer)
+            if self.sparse_optimizer is not None:
+                self.grad_scaler.step(self.sparse_optimizer)
+            self.grad_scaler.update()
+        else:
+            self.dense_optimizer.step()
+            if self.sparse_optimizer is not None:
+                self.sparse_optimizer.step()
 
-        return loss.item()
+        return loss_value
 
     def evaluate(self, epoch: Optional[int] = None) -> Tuple[float, float]:
         """Run validation over ``self.valid_loader`` and return ``(AUC, logloss)``.
