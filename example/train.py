@@ -38,6 +38,23 @@ def build_feature_specs(
     return specs
 
 
+def build_int_feature_layout(
+    schema: FeatureSchema,
+    per_position_vocab_sizes: List[int],
+) -> List[Tuple[int, int, int, int]]:
+    """Build [(fid, vocab_size, offset, length), ...] from an int schema."""
+    layout: List[Tuple[int, int, int, int]] = []
+    for fid, offset, length in schema.entries:
+        vs = max(per_position_vocab_sizes[offset:offset + length])
+        layout.append((fid, vs, offset, length))
+    return layout
+
+
+def build_dense_feature_layout(schema: FeatureSchema) -> List[Tuple[int, int, int]]:
+    """Build [(fid, offset, length), ...] from a dense schema."""
+    return [(fid, offset, length) for fid, offset, length in schema.entries]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="PCVRHyFormer Training")
 
@@ -188,11 +205,12 @@ def parse_args() -> argparse.Namespace:
 
     # NS tokenizer variant.
     parser.add_argument('--ns_tokenizer_type', type=str, default='rankmixer',
-                        choices=['group', 'rankmixer'],
+                        choices=['group', 'rankmixer', 'semantic'],
                         help='NS tokenizer variant: '
                              'group = project each group to one token, '
                              'rankmixer = concatenate all embeddings then split into '
-                             'equal-size chunks (token count is tunable)')
+                             'equal-size chunks, '
+                             'semantic = aligned and grouped feature tokens')
     parser.add_argument('--user_ns_tokens', type=int, default=0,
                         help='Number of user NS tokens in rankmixer mode '
                              '(0 = automatically use the number of user groups)')
@@ -278,6 +296,12 @@ def main() -> None:
         pcvr_dataset.user_int_schema, pcvr_dataset.user_int_vocab_sizes)
     item_int_feature_specs = build_feature_specs(
         pcvr_dataset.item_int_schema, pcvr_dataset.item_int_vocab_sizes)
+    user_int_feature_layout = build_int_feature_layout(
+        pcvr_dataset.user_int_schema, pcvr_dataset.user_int_vocab_sizes)
+    item_int_feature_layout = build_int_feature_layout(
+        pcvr_dataset.item_int_schema, pcvr_dataset.item_int_vocab_sizes)
+    user_dense_feature_layout = build_dense_feature_layout(
+        pcvr_dataset.user_dense_schema)
 
     model_args = {
         "user_int_feature_specs": user_int_feature_specs,
@@ -287,6 +311,9 @@ def main() -> None:
         "seq_vocab_sizes": pcvr_dataset.seq_domain_vocab_sizes,
         "user_ns_groups": user_ns_groups,
         "item_ns_groups": item_ns_groups,
+        "user_int_feature_layout": user_int_feature_layout,
+        "item_int_feature_layout": item_int_feature_layout,
+        "user_dense_feature_layout": user_dense_feature_layout,
         "d_model": args.d_model,
         "emb_dim": args.emb_dim,
         "num_queries": args.num_queries,

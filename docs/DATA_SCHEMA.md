@@ -35,7 +35,7 @@
 
 ## 语义 token 分支实验记录
 
-`semantic_token_eval_1777450591498` 是 Git 分支上的实验，不是当前 main 工作区实现。当前 main 的 `example/model.py` 和 `example_infer/model.py` 没有 `UserAlignedFeatureTokenizer`。
+`semantic_token_eval_1777450591498` 是 Git 分支上的历史实验，不是当前 main 工作区实现。当前 main 的 `example/model.py` 和 `example_infer/model.py` 没有 `UserAlignedFeatureTokenizer`。
 
 该分支尝试显式利用 user int/dense 对齐关系：
 
@@ -47,6 +47,8 @@
 - token 计数：semantic tokens = 8，`num_ns=16`，`T = num_queries * 4 + num_ns = 2 * 4 + 16 = 24`。
 - 启用时要求相关 fid 在 int/dense 两侧都存在，且长度一致；不做复杂兜底，结构不匹配应直接报错。
 - 该实验平台 AUC 为 `0.807238`，低于 baseline `0.808054`，当前只作为语义建模参考，不作为 main 主线。
+
+当前本地 semantic NS tokenizer v1 不是直接复用该分支：它用 `SemanticUserNSTokenizer` / `SemanticItemNSTokenizer` 替代平均切分，目标是在进入 backbone 前完成语义分组和 user int/dense 对齐；该候选尚未平台验证。
 
 ## 代码中的数据接口
 

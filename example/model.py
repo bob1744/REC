@@ -7,6 +7,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from typing import List, NamedTuple, Tuple, Optional, Union
 
+from semantic_tokens import SemanticItemNSTokenizer, SemanticUserNSTokenizer
+
 
 class ModelInput(NamedTuple):
     user_int_feats: torch.Tensor
@@ -1207,6 +1209,9 @@ class PCVRHyFormer(nn.Module):
         # NS grouping config (grouped by fid index)
         user_ns_groups: List[List[int]],
         item_ns_groups: List[List[int]],
+        user_int_feature_layout: Optional[List[Tuple[int, int, int, int]]] = None,
+        item_int_feature_layout: Optional[List[Tuple[int, int, int, int]]] = None,
+        user_dense_feature_layout: Optional[List[Tuple[int, int, int]]] = None,
         # Model hyperparameters
         d_model: int = 64,
         emb_dim: int = 64,
@@ -1292,11 +1297,37 @@ class PCVRHyFormer(nn.Module):
                 emb_skip_threshold=emb_skip_threshold,
             )
             num_item_ns = item_ns_tokens
+        elif ns_tokenizer_type == 'semantic':
+            if (
+                user_int_feature_layout is None
+                or item_int_feature_layout is None
+                or user_dense_feature_layout is None
+            ):
+                raise ValueError(
+                    "ns_tokenizer_type='semantic' requires user_int_feature_layout, "
+                    "item_int_feature_layout, and user_dense_feature_layout"
+                )
+            self.user_ns_tokenizer = SemanticUserNSTokenizer(
+                user_int_feature_layout=user_int_feature_layout,
+                user_dense_feature_layout=user_dense_feature_layout,
+                emb_dim=emb_dim,
+                d_model=d_model,
+                emb_skip_threshold=emb_skip_threshold,
+            )
+            num_user_ns = self.user_ns_tokenizer.num_tokens
+
+            self.item_ns_tokenizer = SemanticItemNSTokenizer(
+                item_int_feature_layout=item_int_feature_layout,
+                emb_dim=emb_dim,
+                d_model=d_model,
+                emb_skip_threshold=emb_skip_threshold,
+            )
+            num_item_ns = self.item_ns_tokenizer.num_tokens
         else:
             raise ValueError(f"Unknown ns_tokenizer_type: {ns_tokenizer_type}")
 
-        # User dense feature projection (if available)
-        self.has_user_dense = user_dense_dim > 0
+        # Semantic mode splits user dense features into dedicated tokens.
+        self.has_user_dense = user_dense_dim > 0 and ns_tokenizer_type != 'semantic'
         if self.has_user_dense:
             self.user_dense_proj = nn.Sequential(
                 nn.Linear(user_dense_dim, d_model),
@@ -1304,7 +1335,7 @@ class PCVRHyFormer(nn.Module):
             )
 
         # Item dense feature projection (if available)
-        self.has_item_dense = item_dense_dim > 0
+        self.has_item_dense = item_dense_dim > 0 and ns_tokenizer_type != 'semantic'
         if self.has_item_dense:
             self.item_dense_proj = nn.Sequential(
                 nn.Linear(item_dense_dim, d_model),
@@ -1446,8 +1477,11 @@ class PCVRHyFormer(nn.Module):
                 ("user_ns", self.user_ns_tokenizer),
                 ("item_ns", self.item_ns_tokenizer),
             ]:
-                f = sum(1 for idx in tokenizer._emb_index if idx == -1)
-                t = len(tokenizer._emb_index)
+                if hasattr(tokenizer, 'filter_stats'):
+                    f, t = tokenizer.filter_stats()
+                else:
+                    f = sum(1 for idx in tokenizer._emb_index if idx == -1)
+                    t = len(tokenizer._emb_index)
                 if f > 0:
                     logging.info(f"emb_skip_threshold={emb_skip_threshold}: {name} skipped {f}/{t} features")
 
@@ -1459,7 +1493,11 @@ class PCVRHyFormer(nn.Module):
                 emb.weight.data[0, :] = 0
 
         for tokenizer in [self.user_ns_tokenizer, self.item_ns_tokenizer]:
-            for emb in tokenizer.embs:
+            if hasattr(tokenizer, 'iter_id_embeddings'):
+                emb_iter = tokenizer.iter_id_embeddings()
+            else:
+                emb_iter = tokenizer.embs
+            for emb in emb_iter:
                 nn.init.xavier_normal_(emb.weight.data)
                 emb.weight.data[0, :] = 0
 
@@ -1503,10 +1541,19 @@ class PCVRHyFormer(nn.Module):
                 else:
                     skip_count += 1
 
-        for tokenizer, specs in [
-            (self.user_ns_tokenizer, self.user_ns_tokenizer.feature_specs),
-            (self.item_ns_tokenizer, self.item_ns_tokenizer.feature_specs),
-        ]:
+        for tokenizer in [self.user_ns_tokenizer, self.item_ns_tokenizer]:
+            if hasattr(tokenizer, 'iter_reinit_embeddings'):
+                for vs, emb in tokenizer.iter_reinit_embeddings():
+                    if int(vs) > cardinality_threshold:
+                        nn.init.xavier_normal_(emb.weight.data)
+                        emb.weight.data[0, :] = 0
+                        reinit_ptrs.add(emb.weight.data_ptr())
+                        reinit_count += 1
+                    else:
+                        skip_count += 1
+                continue
+
+            specs = tokenizer.feature_specs
             for i, (vs, offset, length) in enumerate(specs):
                 real_idx = tokenizer._emb_index[i]
                 if real_idx == -1:
@@ -1631,22 +1678,32 @@ class PCVRHyFormer(nn.Module):
 
         return output
 
-    def forward(self, inputs: ModelInput) -> torch.Tensor:
-        """Runs the forward pass of the PCVRHyFormer model."""
-        # 1. NS tokens: grouped projection
-        user_ns = self.user_ns_tokenizer(inputs.user_int_feats)   # (B, num_user_groups, D)
-        item_ns = self.item_ns_tokenizer(inputs.item_int_feats)   # (B, num_item_groups, D)
+    def _build_ns_tokens(self, inputs: ModelInput) -> torch.Tensor:
+        """Build non-sequence tokens in the model's fixed token order."""
+        if self.ns_tokenizer_type == 'semantic':
+            user_ns = self.user_ns_tokenizer(
+                inputs.user_int_feats,
+                inputs.user_dense_feats,
+            )
+        else:
+            user_ns = self.user_ns_tokenizer(inputs.user_int_feats)
+        item_ns = self.item_ns_tokenizer(inputs.item_int_feats)
 
         ns_parts = [user_ns]
         if self.has_user_dense:
-            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)  # (B, 1, D)
+            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)
             ns_parts.append(user_dense_tok)
         ns_parts.append(item_ns)
         if self.has_item_dense:
-            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)  # (B, 1, D)
+            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)
             ns_parts.append(item_dense_tok)
 
-        ns_tokens = torch.cat(ns_parts, dim=1)  # (B, num_ns, D)
+        return torch.cat(ns_parts, dim=1)
+
+    def forward(self, inputs: ModelInput) -> torch.Tensor:
+        """Runs the forward pass of the PCVRHyFormer model."""
+        # 1. NS tokens: grouped/rankmixer/semantic projection.
+        ns_tokens = self._build_ns_tokens(inputs)
 
         # 2. Embed each sequence domain (dynamic)
         seq_tokens_list = []
@@ -1677,19 +1734,7 @@ class PCVRHyFormer(nn.Module):
     def predict(self, inputs: ModelInput) -> Tuple[torch.Tensor, torch.Tensor]:
         """Runs inference without dropout, returning both logits and embeddings."""
         # Reuses forward logic but without dropout
-        user_ns = self.user_ns_tokenizer(inputs.user_int_feats)
-        item_ns = self.item_ns_tokenizer(inputs.item_int_feats)
-
-        ns_parts = [user_ns]
-        if self.has_user_dense:
-            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)
-            ns_parts.append(user_dense_tok)
-        ns_parts.append(item_ns)
-        if self.has_item_dense:
-            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)
-            ns_parts.append(item_dense_tok)
-
-        ns_tokens = torch.cat(ns_parts, dim=1)
+        ns_tokens = self._build_ns_tokens(inputs)
 
         seq_tokens_list = []
         seq_masks_list = []

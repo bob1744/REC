@@ -4,13 +4,13 @@
 
 ## 训练上传包：`example/`
 
-- `run.sh`：平台训练入口；当前激活配置为 RankMixer NS tokenizer，并把参数转发给 `train.py`。
+- `run.sh`：平台训练入口；当前激活配置为 semantic NS tokenizer（`d_model=72`、`num_queries=2`），并把参数转发给 `train.py`。
 - `train.py`：解析 CLI 参数和平台环境变量，构建数据、模型、训练器。
 - `dataset.py`：读取 Parquet 和 `schema.json`，生成 PyTorch batch；定义 `FeatureSchema` 和时间桶。
 - `model.py`：定义 `PCVRHyFormer`、序列编码器、HyFormer block、NS tokenizer 和预测接口。
 - `trainer.py`：训练循环、验证、TensorBoard scalar、EarlyStopping、checkpoint 保存。
 - `utils.py`：日志、随机种子、EarlyStopping、loss 等工具。
-- `ns_groups.json`：GroupNSTokenizer 的可选分组配置；当前 `run.sh` 默认使用 rankmixer 且不依赖该文件。
+- `ns_groups.json`：GroupNSTokenizer 的可选分组配置；当前 `run.sh` 默认使用 semantic tokenizer 且不依赖该文件。
 
 ## 评估上传包：`example_infer/`
 
@@ -49,5 +49,6 @@
 ## 近期平台变体
 
 - 当前最佳得分变体：`d_model=72`，`user_ns_tokens=6`，`item_ns_tokens=3`，平台 AUC `0.812014`。
+- 当前本地候选变体：semantic NS tokenizer，固定 `num_ns=16`、`T=24`，待平台验证。
 - `sparse_lr=0.1` 单独实验 AUC `0.809327`，是后续组合实验候选。
-- semantic token 是 Git 分支变体，不在当前 main；该分支要求训练/推理两侧 `model.py` 同步新增 `UserAlignedFeatureTokenizer`，并保持 `dataset.py` batch 输出不变。该变体当前 AUC `0.807238`，不是得分主线。
+- 历史 `semantic_token` 是 Git 分支变体，使用 `UserAlignedFeatureTokenizer`，平台 AUC `0.807238`；不要把它与当前本地 semantic NS tokenizer 候选混淆。

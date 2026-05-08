@@ -94,6 +94,23 @@ def build_feature_specs(
     return specs
 
 
+def build_int_feature_layout(
+    schema: FeatureSchema,
+    per_position_vocab_sizes: List[int],
+) -> List[Tuple[int, int, int, int]]:
+    """Build [(fid, vocab_size, offset, length), ...] from an int schema."""
+    layout: List[Tuple[int, int, int, int]] = []
+    for fid, offset, length in schema.entries:
+        vs = max(per_position_vocab_sizes[offset:offset + length])
+        layout.append((fid, vs, offset, length))
+    return layout
+
+
+def build_dense_feature_layout(schema: FeatureSchema) -> List[Tuple[int, int, int]]:
+    """Build [(fid, offset, length), ...] from a dense schema."""
+    return [(fid, offset, length) for fid, offset, length in schema.entries]
+
+
 def _parse_seq_max_lens(sml_str: str) -> Dict[str, int]:
     """Parse a string like ``'seq_a:256,seq_b:256,...'`` into a dict."""
     seq_max_lens: Dict[str, int] = {}
@@ -219,6 +236,12 @@ def build_model(
         dataset.user_int_schema, dataset.user_int_vocab_sizes)
     item_int_feature_specs = build_feature_specs(
         dataset.item_int_schema, dataset.item_int_vocab_sizes)
+    user_int_feature_layout = build_int_feature_layout(
+        dataset.user_int_schema, dataset.user_int_vocab_sizes)
+    item_int_feature_layout = build_int_feature_layout(
+        dataset.item_int_schema, dataset.item_int_vocab_sizes)
+    user_dense_feature_layout = build_dense_feature_layout(
+        dataset.user_dense_schema)
 
     logging.info(f"Building PCVRHyFormer with cfg: {model_cfg}")
     model = PCVRHyFormer(
@@ -229,6 +252,9 @@ def build_model(
         seq_vocab_sizes=dataset.seq_domain_vocab_sizes,
         user_ns_groups=user_ns_groups,
         item_ns_groups=item_ns_groups,
+        user_int_feature_layout=user_int_feature_layout,
+        item_int_feature_layout=item_int_feature_layout,
+        user_dense_feature_layout=user_dense_feature_layout,
         **model_cfg,
     ).to(device)
 
