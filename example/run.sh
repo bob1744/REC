@@ -8,6 +8,8 @@ python3 -u "${SCRIPT_DIR}/train.py" \
     --user_ns_tokens 5 \
     --item_ns_tokens 2 \
     --num_queries 2 \
+    --use_time_context \
+    --seq_pooling recency \
     --ns_groups_json "" \
     --emb_skip_threshold 1000000 \
     --num_workers 8 \

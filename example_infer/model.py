@@ -13,6 +13,7 @@ class ModelInput(NamedTuple):
     item_int_feats: torch.Tensor
     user_dense_feats: torch.Tensor
     item_dense_feats: torch.Tensor
+    timestamps: torch.Tensor  # [B], current exposure timestamp
     seq_data: dict        # {domain: tensor [B, S, L]}
     seq_lens: dict        # {domain: tensor [B]}
     seq_time_buckets: dict  # {domain: tensor [B, L]}
@@ -427,12 +428,20 @@ class MultiSeqQueryGenerator(nn.Module):
         num_ns: int,
         num_queries: int,
         num_sequences: int,
-        hidden_mult: int = 4
+        hidden_mult: int = 4,
+        seq_pooling: str = 'mean',
     ) -> None:
         super().__init__()
+        if seq_pooling not in ('mean', 'recency'):
+            raise ValueError(f"Unknown seq_pooling: {seq_pooling}")
         self.num_queries = num_queries
         self.num_sequences = num_sequences
         self.d_model = d_model
+        self.seq_pooling = seq_pooling
+        if seq_pooling == 'recency':
+            self.recency_log_rates = nn.Parameter(torch.full((num_sequences,), -3.5))
+        else:
+            self.register_parameter('recency_log_rates', None)
 
         global_info_dim = (num_ns + 1) * d_model
 
@@ -453,11 +462,38 @@ class MultiSeqQueryGenerator(nn.Module):
             for _ in range(num_sequences)
         ])
 
+    def _pool_sequence(
+        self,
+        seq_index: int,
+        seq_tokens: torch.Tensor,
+        seq_padding_mask: torch.Tensor,
+        time_bucket_ids: Optional[torch.Tensor],
+    ) -> torch.Tensor:
+        """Pool one sequence domain, optionally weighting recent events higher."""
+        valid_mask = ~seq_padding_mask
+        if self.seq_pooling == 'mean':
+            valid = valid_mask.unsqueeze(-1).to(seq_tokens.dtype)
+            seq_sum = (seq_tokens * valid).sum(dim=1)
+            seq_count = valid.sum(dim=1).clamp(min=1.0)
+            return seq_sum / seq_count
+
+        if time_bucket_ids is None:
+            raise ValueError("seq_pooling='recency' requires time bucket ids")
+
+        valid_time = valid_mask & (time_bucket_ids > 0)
+        bucket = time_bucket_ids.clamp(min=1).to(seq_tokens.dtype)
+        rate = F.softplus(self.recency_log_rates[seq_index]).to(seq_tokens.dtype)
+        weights = torch.exp(-rate * (bucket - 1.0))
+        weights = weights * valid_time.to(seq_tokens.dtype)
+        denom = weights.sum(dim=1, keepdim=True).clamp(min=1.0)
+        return (seq_tokens * weights.unsqueeze(-1)).sum(dim=1) / denom
+
     def forward(
         self,
         ns_tokens: torch.Tensor,
         seq_tokens_list: list,
-        seq_padding_masks: list
+        seq_padding_masks: list,
+        seq_time_bucket_list: Optional[list] = None,
     ) -> list:
         """Generates query tokens for each sequence.
 
@@ -466,6 +502,7 @@ class MultiSeqQueryGenerator(nn.Module):
             seq_tokens_list: List of (B, L_i, D) tensors, length S.
             seq_padding_masks: List of (B, L_i) masks, length S. True
                 indicates padding.
+            seq_time_bucket_list: Optional list of (B, L_i) time bucket ids.
 
         Returns:
             List of (B, Nq, D) query token tensors, length S.
@@ -475,12 +512,11 @@ class MultiSeqQueryGenerator(nn.Module):
 
         q_tokens_list = []
         for i in range(self.num_sequences):
-            # MeanPool(Seq_i)
-            valid_mask = ~seq_padding_masks[i]  # True = valid
-            valid_mask_expanded = valid_mask.unsqueeze(-1).float()  # (B, L_i, 1)
-            seq_sum = (seq_tokens_list[i] * valid_mask_expanded).sum(dim=1)  # (B, D)
-            seq_count = valid_mask_expanded.sum(dim=1).clamp(min=1)  # (B, 1)
-            seq_pooled = seq_sum / seq_count  # (B, D)
+            time_bucket_ids = None
+            if seq_time_bucket_list is not None:
+                time_bucket_ids = seq_time_bucket_list[i]
+            seq_pooled = self._pool_sequence(
+                i, seq_tokens_list[i], seq_padding_masks[i], time_bucket_ids)
 
             # GlobalInfo_i = Concat(NS_flat, seq_pooled_i)
             global_info = torch.cat([ns_flat, seq_pooled], dim=-1)  # (B, (M+1)*D)
@@ -1220,6 +1256,8 @@ class PCVRHyFormer(nn.Module):
         seq_causal: bool = False,
         action_num: int = 1,
         num_time_buckets: int = 65,
+        use_time_context: bool = False,
+        seq_pooling: str = 'mean',
         rank_mixer_mode: str = 'full',
         use_rope: bool = False,
         rope_base: float = 10000.0,
@@ -1239,6 +1277,8 @@ class PCVRHyFormer(nn.Module):
         self.seq_domains = sorted(seq_vocab_sizes.keys())  # deterministic order
         self.num_sequences = len(self.seq_domains)
         self.num_time_buckets = num_time_buckets
+        self.use_time_context = use_time_context
+        self.seq_pooling = seq_pooling
         self.rank_mixer_mode = rank_mixer_mode
         self.use_rope = use_rope
         self.emb_skip_threshold = emb_skip_threshold
@@ -1377,6 +1417,14 @@ class PCVRHyFormer(nn.Module):
         if num_time_buckets > 0:
             self.time_embedding = nn.Embedding(num_time_buckets, d_model, padding_idx=0)
 
+        # Exposure-time context is added residually to existing NS tokens, so
+        # it does not change num_ns or the RankMixer token-count constraint.
+        if use_time_context:
+            self.hour_embedding = nn.Embedding(24, d_model)
+            self.dayofweek_embedding = nn.Embedding(7, d_model)
+            self.daypart_embedding = nn.Embedding(4, d_model)
+            self.time_context_norm = nn.LayerNorm(d_model)
+
         # ================== HyFormer Components ==================
         # MultiSeqQueryGenerator
         self.query_generator = MultiSeqQueryGenerator(
@@ -1385,6 +1433,7 @@ class PCVRHyFormer(nn.Module):
             num_queries=num_queries,
             num_sequences=self.num_sequences,
             hidden_mult=hidden_mult,
+            seq_pooling=seq_pooling,
         )
 
         # MultiSeqHyFormerBlock stack
@@ -1467,6 +1516,14 @@ class PCVRHyFormer(nn.Module):
             nn.init.xavier_normal_(self.time_embedding.weight.data)
             self.time_embedding.weight.data[0, :] = 0
 
+        if self.use_time_context:
+            for emb in [
+                self.hour_embedding,
+                self.dayofweek_embedding,
+                self.daypart_embedding,
+            ]:
+                nn.init.xavier_normal_(emb.weight.data)
+
     def reinit_high_cardinality_params(
         self, cardinality_threshold: int = 10000
     ) -> "set[int]":
@@ -1523,6 +1580,8 @@ class PCVRHyFormer(nn.Module):
         # time_embedding is always preserved
         if self.num_time_buckets > 0:
             skip_count += 1
+        if self.use_time_context:
+            skip_count += 3
 
         logging.info(f"Re-initialized {reinit_count} high-cardinality Embeddings "
                      f"(vocab>{cardinality_threshold}), kept {skip_count}")
@@ -1572,6 +1631,20 @@ class PCVRHyFormer(nn.Module):
             token_emb = token_emb + self.time_embedding(time_bucket_ids)
 
         return token_emb
+
+    def _time_context_embedding(self, timestamps: torch.Tensor) -> torch.Tensor:
+        """Build a periodic exposure-time embedding from Unix-like seconds."""
+        ts = timestamps.long().clamp(min=0)
+        hour = torch.div(ts, 3600, rounding_mode='floor') % 24
+        day = torch.div(ts, 86400, rounding_mode='floor')
+        dayofweek = (day + 3) % 7
+        daypart = (hour // 6).clamp(max=3)
+        emb = (
+            self.hour_embedding(hour)
+            + self.dayofweek_embedding(dayofweek)
+            + self.daypart_embedding(daypart)
+        )
+        return self.time_context_norm(emb)
 
     def _make_padding_mask(
         self, seq_len: torch.Tensor, max_len: int
@@ -1647,22 +1720,28 @@ class PCVRHyFormer(nn.Module):
             ns_parts.append(item_dense_tok)
 
         ns_tokens = torch.cat(ns_parts, dim=1)  # (B, num_ns, D)
+        if self.use_time_context:
+            ns_tokens = ns_tokens + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
 
         # 2. Embed each sequence domain (dynamic)
         seq_tokens_list = []
         seq_masks_list = []
+        seq_time_bucket_list = []
         for domain in self.seq_domains:
+            time_bucket_ids = inputs.seq_time_buckets[domain]
             tokens = self._embed_seq_domain(
                 inputs.seq_data[domain],
                 self._seq_embs[domain], self._seq_proj[domain],
                 self._seq_is_id[domain], self._seq_emb_index[domain],
-                inputs.seq_time_buckets[domain])
+                time_bucket_ids)
             seq_tokens_list.append(tokens)
             mask = self._make_padding_mask(inputs.seq_lens[domain], inputs.seq_data[domain].shape[2])
             seq_masks_list.append(mask)
+            seq_time_bucket_list.append(time_bucket_ids)
 
         # 3. Generate independent Q tokens per sequence via MultiSeqQueryGenerator
-        q_tokens_list = self.query_generator(ns_tokens, seq_tokens_list, seq_masks_list)
+        q_tokens_list = self.query_generator(
+            ns_tokens, seq_tokens_list, seq_masks_list, seq_time_bucket_list)
 
         # 4. Dropout + MultiSeqHyFormerBlock stack + output projection
         output = self._run_multi_seq_blocks(
@@ -1690,20 +1769,26 @@ class PCVRHyFormer(nn.Module):
             ns_parts.append(item_dense_tok)
 
         ns_tokens = torch.cat(ns_parts, dim=1)
+        if self.use_time_context:
+            ns_tokens = ns_tokens + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
 
         seq_tokens_list = []
         seq_masks_list = []
+        seq_time_bucket_list = []
         for domain in self.seq_domains:
+            time_bucket_ids = inputs.seq_time_buckets[domain]
             tokens = self._embed_seq_domain(
                 inputs.seq_data[domain],
                 self._seq_embs[domain], self._seq_proj[domain],
                 self._seq_is_id[domain], self._seq_emb_index[domain],
-                inputs.seq_time_buckets[domain])
+                time_bucket_ids)
             seq_tokens_list.append(tokens)
             mask = self._make_padding_mask(inputs.seq_lens[domain], inputs.seq_data[domain].shape[2])
             seq_masks_list.append(mask)
+            seq_time_bucket_list.append(time_bucket_ids)
 
-        q_tokens_list = self.query_generator(ns_tokens, seq_tokens_list, seq_masks_list)
+        q_tokens_list = self.query_generator(
+            ns_tokens, seq_tokens_list, seq_masks_list, seq_time_bucket_list)
 
         output = self._run_multi_seq_blocks(
             q_tokens_list, ns_tokens, seq_tokens_list, seq_masks_list,
