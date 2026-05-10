@@ -1417,8 +1417,8 @@ class PCVRHyFormer(nn.Module):
         if num_time_buckets > 0:
             self.time_embedding = nn.Embedding(num_time_buckets, d_model, padding_idx=0)
 
-        # Exposure-time context is added residually to existing NS tokens, so
-        # it does not change num_ns or the RankMixer token-count constraint.
+        # Exposure-time context is added only to the existing user dense token,
+        # so it does not change num_ns or the RankMixer token-count constraint.
         if use_time_context:
             self.hour_embedding = nn.Embedding(24, d_model)
             self.dayofweek_embedding = nn.Embedding(7, d_model)
@@ -1713,6 +1713,8 @@ class PCVRHyFormer(nn.Module):
         ns_parts = [user_ns]
         if self.has_user_dense:
             user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)  # (B, 1, D)
+            if self.use_time_context:
+                user_dense_tok = user_dense_tok + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
             ns_parts.append(user_dense_tok)
         ns_parts.append(item_ns)
         if self.has_item_dense:
@@ -1720,8 +1722,6 @@ class PCVRHyFormer(nn.Module):
             ns_parts.append(item_dense_tok)
 
         ns_tokens = torch.cat(ns_parts, dim=1)  # (B, num_ns, D)
-        if self.use_time_context:
-            ns_tokens = ns_tokens + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
 
         # 2. Embed each sequence domain (dynamic)
         seq_tokens_list = []
@@ -1762,6 +1762,8 @@ class PCVRHyFormer(nn.Module):
         ns_parts = [user_ns]
         if self.has_user_dense:
             user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)
+            if self.use_time_context:
+                user_dense_tok = user_dense_tok + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
             ns_parts.append(user_dense_tok)
         ns_parts.append(item_ns)
         if self.has_item_dense:
@@ -1769,8 +1771,6 @@ class PCVRHyFormer(nn.Module):
             ns_parts.append(item_dense_tok)
 
         ns_tokens = torch.cat(ns_parts, dim=1)
-        if self.use_time_context:
-            ns_tokens = ns_tokens + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
 
         seq_tokens_list = []
         seq_masks_list = []
