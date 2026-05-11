@@ -205,11 +205,13 @@ def parse_args() -> argparse.Namespace:
 
     # NS tokenizer variant.
     parser.add_argument('--ns_tokenizer_type', type=str, default='rankmixer',
-                        choices=['group', 'rankmixer', 'semantic'],
+                        choices=['group', 'rankmixer', 'rankmixer_aligned', 'semantic'],
                         help='NS tokenizer variant: '
                              'group = project each group to one token, '
                              'rankmixer = concatenate all embeddings then split into '
                              'equal-size chunks, '
+                             'rankmixer_aligned = rankmixer with one explicit '
+                             'user_int/user_dense 62~66 aligned token, '
                              'semantic = aligned and grouped feature tokens')
     parser.add_argument('--user_ns_tokens', type=int, default=0,
                         help='Number of user NS tokens in rankmixer mode '
@@ -217,6 +219,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--item_ns_tokens', type=int, default=0,
                         help='Number of item NS tokens in rankmixer mode '
                              '(0 = automatically use the number of item groups)')
+    parser.add_argument('--prediction_head', type=str, default='mlp',
+                        choices=['mlp', 'crossnet'],
+                        help='Prediction head: mlp = existing classifier, '
+                             'crossnet = 2-layer low-rank CrossNet before classifier')
 
     args = parser.parse_args()
 
@@ -334,6 +340,7 @@ def main() -> None:
         "ns_tokenizer_type": args.ns_tokenizer_type,
         "user_ns_tokens": args.user_ns_tokens,
         "item_ns_tokens": args.item_ns_tokens,
+        "prediction_head": args.prediction_head,
     }
 
     model = PCVRHyFormer(**model_args).to(args.device)

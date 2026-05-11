@@ -16,7 +16,7 @@
 - 当前最佳平台评估：`big_dmodle_eval_1777377952678`，AUC `0.812014`，推理 `391.33s`。
 - 当前最佳配置：`d_model=72`，`user_ns_tokens=6`，`item_ns_tokens=3`。
 - 已验证但暂不作为主线：`bigns` AUC `0.805302`，`big_d` AUC `0.806134`，`semantic_token` AUC `0.807238`。
-- `semantic_token` 是 Git 上另一个历史分支的实现，当前 main 工作区没有 `UserAlignedFeatureTokenizer`；当前本地 semantic NS tokenizer v1 是新的候选实现，尚未平台验证。
+- `semantic_token` 是 Git 上另一个历史分支的实现，当前 main 工作区没有 `UserAlignedFeatureTokenizer`；当前本地 v7-lite `rankmixer_aligned` 是新的候选实现，尚未平台验证。
 - `sparse_lr=0.1` 单独实验 AUC `0.809327`，可作为与当前最佳结构组合的候选方向。
 - 训练侧内部 valid AUC 与官方 Score 不能直接等同。
 

@@ -2,11 +2,14 @@
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 export PYTHONPATH="${SCRIPT_DIR}:${PYTHONPATH}"
 
-# ---- Active config: semantic NS tokenizer (no ns_groups.json required) ----
+# ---- Active config: v7-lite rankmixer_aligned tokenizer (no ns_groups.json required) ----
 python3 -u "${SCRIPT_DIR}/train.py" \
-    --ns_tokenizer_type semantic \
+    --ns_tokenizer_type rankmixer_aligned \
     --d_model 72 \
     --num_queries 2 \
+    --user_ns_tokens 6 \
+    --item_ns_tokens 3 \
+    --prediction_head mlp \
     --ns_groups_json "" \
     --emb_skip_threshold 1000000 \
     --num_workers 8 \

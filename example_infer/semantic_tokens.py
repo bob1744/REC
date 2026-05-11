@@ -12,6 +12,116 @@ IntFeatureLayout = List[Tuple[int, int, int, int]]
 DenseFeatureLayout = List[Tuple[int, int, int]]
 
 
+class AlignedPair62TokenEncoder(nn.Module):
+    """Compresses user_int/user_dense 62~66 aligned slots into one token."""
+
+    PAIRED_FIDS = (62, 63, 64, 65, 66)
+
+    def __init__(
+        self,
+        user_int_feature_layout: IntFeatureLayout,
+        user_dense_feature_layout: DenseFeatureLayout,
+        emb_dim: int,
+        d_model: int,
+    ) -> None:
+        super().__init__()
+        self.int_layout: Dict[int, Tuple[int, int, int]] = {
+            int(fid): (int(vocab_size), int(offset), int(length))
+            for fid, vocab_size, offset, length in user_int_feature_layout
+        }
+        self.dense_layout: Dict[int, Tuple[int, int]] = {
+            int(fid): (int(offset), int(length))
+            for fid, offset, length in user_dense_feature_layout
+        }
+        self._validate_layout()
+
+        self.max_pair_len = max(self.int_layout[fid][2] for fid in self.PAIRED_FIDS)
+        self.id_embs = nn.ModuleList([
+            nn.Embedding(self.int_layout[fid][0] + 1, emb_dim, padding_idx=0)
+            for fid in self.PAIRED_FIDS
+        ])
+        self.fid_emb = nn.Embedding(len(self.PAIRED_FIDS), emb_dim)
+        self.pos_emb = nn.Embedding(self.max_pair_len, emb_dim)
+        self.value_proj = nn.Sequential(
+            nn.Linear(1, emb_dim),
+            nn.SiLU(),
+            nn.Linear(emb_dim, emb_dim),
+        )
+        self.slot_proj = nn.Sequential(
+            nn.Linear(emb_dim, d_model),
+            nn.LayerNorm(d_model),
+        )
+        self.attn_score = nn.Linear(d_model, 1)
+        self.num_tokens = 1
+        logging.info(
+            "AlignedPair62TokenEncoder fids=%s max_pair_len=%s",
+            self.PAIRED_FIDS,
+            self.max_pair_len,
+        )
+
+    def _validate_layout(self) -> None:
+        for fid in self.PAIRED_FIDS:
+            if fid not in self.int_layout:
+                raise ValueError(f"user_int_feats_{fid} missing for aligned 62~66 token")
+            if fid not in self.dense_layout:
+                raise ValueError(f"user_dense_feats_{fid} missing for aligned 62~66 token")
+            vocab_size, _, int_len = self.int_layout[fid]
+            _, dense_len = self.dense_layout[fid]
+            if vocab_size <= 0:
+                raise ValueError(f"user_int_feats_{fid} has invalid vocab_size={vocab_size}")
+            if int_len <= 0:
+                raise ValueError(f"user_int_feats_{fid} has empty aligned slots")
+            if int_len != dense_len:
+                raise ValueError(
+                    f"user_int_feats_{fid} length={int_len} does not match "
+                    f"user_dense_feats_{fid} length={dense_len}"
+                )
+
+    def forward(
+        self,
+        user_int_feats: torch.Tensor,
+        user_dense_feats: torch.Tensor,
+    ) -> torch.Tensor:
+        slot_tokens = []
+        slot_masks = []
+        for fid_idx, fid in enumerate(self.PAIRED_FIDS):
+            _, int_offset, length = self.int_layout[fid]
+            dense_offset, _ = self.dense_layout[fid]
+            ids = user_int_feats[:, int_offset:int_offset + length].long()
+            vals = user_dense_feats[:, dense_offset:dense_offset + length].float()
+
+            id_emb = self.id_embs[fid_idx](ids.clamp(min=0))
+            val_emb = self.value_proj(torch.log1p(vals.clamp(min=0.0)).unsqueeze(-1))
+            fid_ids = torch.full_like(ids, fid_idx)
+            fid_emb = self.fid_emb(fid_ids)
+            pos_ids = torch.arange(length, device=ids.device).unsqueeze(0).expand_as(ids)
+            pos_emb = self.pos_emb(pos_ids)
+
+            slot = id_emb + val_emb + fid_emb + pos_emb
+            slot = F.silu(self.slot_proj(slot))
+            active = (ids != 0) | (vals.abs() > 0)
+            slot_tokens.append(slot)
+            slot_masks.append(active)
+
+        all_slots = torch.cat(slot_tokens, dim=1)
+        active_mask = torch.cat(slot_masks, dim=1)
+        scores = self.attn_score(all_slots).squeeze(-1).masked_fill(~active_mask, -1e4)
+        weights = torch.softmax(scores, dim=1).unsqueeze(-1)
+        token = (all_slots * weights).sum(dim=1)
+        token = token * active_mask.any(dim=1, keepdim=True).to(token.dtype)
+        return token.unsqueeze(1)
+
+    def iter_id_embeddings(self) -> Iterator[nn.Embedding]:
+        yield from self.id_embs
+
+    def iter_reinit_embeddings(self) -> Iterator[Tuple[int, nn.Embedding]]:
+        for fid, emb in zip(self.PAIRED_FIDS, self.id_embs):
+            yield self.int_layout[fid][0], emb
+
+    def filter_stats(self) -> Tuple[int, int]:
+        return 0, len(self.PAIRED_FIDS)
+
+
 class _GroupedIntTokenizer(nn.Module):
     """Projects fid groups to one token per group without splitting boundaries."""
 

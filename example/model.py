@@ -7,7 +7,11 @@ import torch.nn as nn
 import torch.nn.functional as F
 from typing import List, NamedTuple, Tuple, Optional, Union
 
-from semantic_tokens import SemanticItemNSTokenizer, SemanticUserNSTokenizer
+from semantic_tokens import (
+    AlignedPair62TokenEncoder,
+    SemanticItemNSTokenizer,
+    SemanticUserNSTokenizer,
+)
 
 
 class ModelInput(NamedTuple):
@@ -1191,6 +1195,151 @@ class RankMixerNSTokenizer(nn.Module):
         return torch.cat(tokens, dim=1)  # (B, num_ns_tokens, d_model)
 
 
+class RankMixerAlignedUserNSTokenizer(nn.Module):
+    """RankMixer user tokenizer with one explicit 62~66 aligned pair token."""
+
+    PAIRED_FIDS = AlignedPair62TokenEncoder.PAIRED_FIDS
+
+    def __init__(
+        self,
+        feature_specs: List[Tuple[int, int, int]],
+        groups: List[List[int]],
+        user_int_feature_layout: List[Tuple[int, int, int, int]],
+        user_dense_feature_layout: List[Tuple[int, int, int]],
+        emb_dim: int,
+        d_model: int,
+        num_ns_tokens: int,
+        emb_skip_threshold: int = 0,
+    ) -> None:
+        super().__init__()
+        if len(feature_specs) != len(user_int_feature_layout):
+            raise ValueError(
+                "rankmixer_aligned requires feature_specs and "
+                "user_int_feature_layout to have the same feature order"
+            )
+        if num_ns_tokens <= 0:
+            num_ns_tokens = len(groups)
+        if num_ns_tokens <= 1:
+            raise ValueError(
+                "rankmixer_aligned requires user_ns_tokens > 1 so one token "
+                "can be reserved for aligned 62~66 features"
+            )
+
+        paired_indices = self._paired_feature_indices(user_int_feature_layout)
+        filtered_groups = [
+            [idx for idx in group if idx not in paired_indices]
+            for group in groups
+        ]
+        filtered_groups = [group for group in filtered_groups if group]
+        if not filtered_groups:
+            raise ValueError("rankmixer_aligned has no remaining user int features")
+
+        used_indices = []
+        seen = set()
+        for group in filtered_groups:
+            for idx in group:
+                if idx not in seen:
+                    seen.add(idx)
+                    used_indices.append(idx)
+        old_to_new = {old_idx: new_idx for new_idx, old_idx in enumerate(used_indices)}
+        remaining_specs = [feature_specs[idx] for idx in used_indices]
+        remaining_groups = [
+            [old_to_new[idx] for idx in group]
+            for group in filtered_groups
+        ]
+
+        self.rank_tokenizer = RankMixerNSTokenizer(
+            feature_specs=remaining_specs,
+            groups=remaining_groups,
+            emb_dim=emb_dim,
+            d_model=d_model,
+            num_ns_tokens=num_ns_tokens - 1,
+            emb_skip_threshold=emb_skip_threshold,
+        )
+        self.aligned_encoder = AlignedPair62TokenEncoder(
+            user_int_feature_layout=user_int_feature_layout,
+            user_dense_feature_layout=user_dense_feature_layout,
+            emb_dim=emb_dim,
+            d_model=d_model,
+        )
+        self.num_ns_tokens = num_ns_tokens
+        logging.info(
+            "RankMixerAlignedUserNSTokenizer: rank_tokens=%s aligned_tokens=1 "
+            "total_user_tokens=%s removed_fids=%s",
+            num_ns_tokens - 1,
+            num_ns_tokens,
+            self.PAIRED_FIDS,
+        )
+
+    def _paired_feature_indices(
+        self,
+        user_int_feature_layout: List[Tuple[int, int, int, int]],
+    ) -> "set[int]":
+        fid_to_idx = {
+            int(fid): idx for idx, (fid, _, _, _) in enumerate(user_int_feature_layout)
+        }
+        missing = [fid for fid in self.PAIRED_FIDS if fid not in fid_to_idx]
+        if missing:
+            raise ValueError(
+                f"rankmixer_aligned missing user_int aligned fids: {missing}"
+            )
+        return {fid_to_idx[fid] for fid in self.PAIRED_FIDS}
+
+    def forward(
+        self,
+        user_int_feats: torch.Tensor,
+        user_dense_feats: torch.Tensor,
+    ) -> torch.Tensor:
+        rank_tokens = self.rank_tokenizer(user_int_feats)
+        aligned_token = self.aligned_encoder(user_int_feats, user_dense_feats)
+        return torch.cat([rank_tokens, aligned_token], dim=1)
+
+    def iter_id_embeddings(self):
+        yield from self.rank_tokenizer.embs
+        yield from self.aligned_encoder.iter_id_embeddings()
+
+    def iter_reinit_embeddings(self):
+        for i, (vs, _, _) in enumerate(self.rank_tokenizer.feature_specs):
+            real_idx = self.rank_tokenizer._emb_index[i]
+            if real_idx != -1:
+                yield int(vs), self.rank_tokenizer.embs[real_idx]
+        yield from self.aligned_encoder.iter_reinit_embeddings()
+
+    def filter_stats(self) -> Tuple[int, int]:
+        rank_filtered = sum(1 for idx in self.rank_tokenizer._emb_index if idx == -1)
+        rank_total = len(self.rank_tokenizer._emb_index)
+        aligned_filtered, aligned_total = self.aligned_encoder.filter_stats()
+        return rank_filtered + aligned_filtered, rank_total + aligned_total
+
+
+class LowRankCrossNet(nn.Module):
+    """Low-rank CrossNet block for optional prediction-head interactions."""
+
+    def __init__(self, d_model: int, num_layers: int = 2) -> None:
+        super().__init__()
+        rank = max(1, d_model // 2)
+        self.down = nn.ModuleList([
+            nn.Linear(d_model, rank, bias=False)
+            for _ in range(num_layers)
+        ])
+        self.up = nn.ModuleList([
+            nn.Linear(rank, d_model)
+            for _ in range(num_layers)
+        ])
+        self.norms = nn.ModuleList([
+            nn.LayerNorm(d_model)
+            for _ in range(num_layers)
+        ])
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x0 = x
+        xl = x
+        for down, up, norm in zip(self.down, self.up, self.norms):
+            cross = up(F.gelu(down(xl)))
+            xl = norm(xl + x0 * cross)
+        return xl
+
+
 class PCVRHyFormer(nn.Module):
     """PCVRHyFormer model for post-click conversion rate prediction.
 
@@ -1234,6 +1383,7 @@ class PCVRHyFormer(nn.Module):
         ns_tokenizer_type: str = 'rankmixer',
         user_ns_tokens: int = 0,
         item_ns_tokens: int = 0,
+        prediction_head: str = 'mlp',
     ) -> None:
         super().__init__()
 
@@ -1249,6 +1399,9 @@ class PCVRHyFormer(nn.Module):
         self.emb_skip_threshold = emb_skip_threshold
         self.seq_id_threshold = seq_id_threshold
         self.ns_tokenizer_type = ns_tokenizer_type
+        self.prediction_head = prediction_head
+        if prediction_head not in ('mlp', 'crossnet'):
+            raise ValueError(f"Unknown prediction_head: {prediction_head}")
 
         # ================== NS Tokens Construction ==================
 
@@ -1287,6 +1440,37 @@ class PCVRHyFormer(nn.Module):
                 emb_skip_threshold=emb_skip_threshold,
             )
             num_user_ns = user_ns_tokens
+
+            self.item_ns_tokenizer = RankMixerNSTokenizer(
+                feature_specs=item_int_feature_specs,
+                groups=item_ns_groups,
+                emb_dim=emb_dim,
+                d_model=d_model,
+                num_ns_tokens=item_ns_tokens,
+                emb_skip_threshold=emb_skip_threshold,
+            )
+            num_item_ns = item_ns_tokens
+        elif ns_tokenizer_type == 'rankmixer_aligned':
+            if user_int_feature_layout is None or user_dense_feature_layout is None:
+                raise ValueError(
+                    "ns_tokenizer_type='rankmixer_aligned' requires "
+                    "user_int_feature_layout and user_dense_feature_layout"
+                )
+            if user_ns_tokens <= 0:
+                user_ns_tokens = len(user_ns_groups)
+            if item_ns_tokens <= 0:
+                item_ns_tokens = len(item_ns_groups)
+            self.user_ns_tokenizer = RankMixerAlignedUserNSTokenizer(
+                feature_specs=user_int_feature_specs,
+                groups=user_ns_groups,
+                user_int_feature_layout=user_int_feature_layout,
+                user_dense_feature_layout=user_dense_feature_layout,
+                emb_dim=emb_dim,
+                d_model=d_model,
+                num_ns_tokens=user_ns_tokens,
+                emb_skip_threshold=emb_skip_threshold,
+            )
+            num_user_ns = self.user_ns_tokenizer.num_ns_tokens
 
             self.item_ns_tokenizer = RankMixerNSTokenizer(
                 feature_specs=item_int_feature_specs,
@@ -1448,6 +1632,7 @@ class PCVRHyFormer(nn.Module):
             nn.Linear(num_queries * self.num_sequences * d_model, d_model),
             nn.LayerNorm(d_model),
         )
+        self.crossnet = LowRankCrossNet(d_model) if prediction_head == 'crossnet' else None
 
         # Dropout
         self.emb_dropout = nn.Dropout(dropout_rate)
@@ -1675,12 +1860,14 @@ class PCVRHyFormer(nn.Module):
         all_q = torch.cat(curr_qs, dim=1)  # (B, Nq*S, D)
         output = all_q.view(B, -1)  # (B, Nq*S*D)
         output = self.output_proj(output)  # (B, D)
+        if self.crossnet is not None:
+            output = self.crossnet(output)
 
         return output
 
     def _build_ns_tokens(self, inputs: ModelInput) -> torch.Tensor:
         """Build non-sequence tokens in the model's fixed token order."""
-        if self.ns_tokenizer_type == 'semantic':
+        if self.ns_tokenizer_type in ('semantic', 'rankmixer_aligned'):
             user_ns = self.user_ns_tokenizer(
                 inputs.user_int_feats,
                 inputs.user_dense_feats,
