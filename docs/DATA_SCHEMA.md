@@ -48,6 +48,8 @@
 - 启用时要求相关 fid 在 int/dense 两侧都存在，且长度一致；不做复杂兜底，结构不匹配应直接报错。
 - 该实验平台 AUC 为 `0.807238`，低于 baseline `0.808054`，当前只作为语义建模参考，不作为 main 主线。
 
+2026-05-11 复盘补充：v7-lite `rankmixer_aligned + mlp` 只把 `62~66` 压成 1 个 aligned token，并保留总 user token 数，平台 AUC 为 `0.803`。该结果说明“单 token 压缩 62~66”目前不是有效主线；后续若重试，应优先做不破坏原 RankMixer 分布的残差式/并行式 ablation，而不是直接替换原 user token 输入。
+
 ## 代码中的数据接口
 
 - `example/dataset.py` 的 `FeatureSchema` 记录 flattened tensor 中每个 feature id 的 offset 和 length。
