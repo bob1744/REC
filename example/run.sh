@@ -2,13 +2,14 @@
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 export PYTHONPATH="${SCRIPT_DIR}:${PYTHONPATH}"
 
-# ---- Active config: RankMixer NS tokenizer (no ns_groups.json required) ----
+# ---- Active config: conservative semantic_v2 NS tokenizer ----
 python3 -u "${SCRIPT_DIR}/train.py" \
-    --ns_tokenizer_type rankmixer \
+    --ns_tokenizer_type semantic_v2 \
     --d_model 72 \
-    --user_ns_tokens 6 \
+    --user_ns_tokens 7 \
     --item_ns_tokens 3 \
     --num_queries 2 \
+    --semantic_token_dropout 0.1 \
     --amp_dtype auto \
     --use_time_context \
     --time_context_version relative \

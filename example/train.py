@@ -38,6 +38,23 @@ def build_feature_specs(
     return specs
 
 
+def build_int_feature_layout(
+    schema: FeatureSchema,
+    per_position_vocab_sizes: List[int],
+) -> List[Tuple[int, int, int, int]]:
+    """Build ``[(fid, vocab_size, offset, length), ...]`` for semantic tokenizers."""
+    layout: List[Tuple[int, int, int, int]] = []
+    for fid, offset, length in schema.entries:
+        vs = max(per_position_vocab_sizes[offset:offset + length])
+        layout.append((fid, vs, offset, length))
+    return layout
+
+
+def build_dense_feature_layout(schema: FeatureSchema) -> List[Tuple[int, int, int]]:
+    """Build ``[(fid, offset, length), ...]`` for dense feature slicing."""
+    return [(fid, offset, length) for fid, offset, length in schema.entries]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="PCVRHyFormer Training")
 
@@ -213,17 +230,22 @@ def parse_args() -> argparse.Namespace:
 
     # NS tokenizer variant.
     parser.add_argument('--ns_tokenizer_type', type=str, default='rankmixer',
-                        choices=['group', 'rankmixer'],
+                        choices=['group', 'rankmixer', 'semantic_v2'],
                         help='NS tokenizer variant: '
                              'group = project each group to one token, '
                              'rankmixer = concatenate all embeddings then split into '
-                             'equal-size chunks (token count is tunable)')
+                             'equal-size chunks (token count is tunable), '
+                             'semantic_v2 = conservative semantic user/item tokens')
     parser.add_argument('--user_ns_tokens', type=int, default=0,
                         help='Number of user NS tokens in rankmixer mode '
-                             '(0 = automatically use the number of user groups)')
+                             '(0 = automatically use the number of user groups; '
+                             'semantic_v2 produces 7 user tokens)')
     parser.add_argument('--item_ns_tokens', type=int, default=0,
                         help='Number of item NS tokens in rankmixer mode '
-                             '(0 = automatically use the number of item groups)')
+                             '(0 = automatically use the number of item groups; '
+                             'semantic_v2 produces 3 item tokens)')
+    parser.add_argument('--semantic_token_dropout', type=float, default=0.0,
+                        help='Dropout applied to semantic_v2 NS tokens.')
 
     args = parser.parse_args()
 
@@ -303,6 +325,12 @@ def main() -> None:
         pcvr_dataset.user_int_schema, pcvr_dataset.user_int_vocab_sizes)
     item_int_feature_specs = build_feature_specs(
         pcvr_dataset.item_int_schema, pcvr_dataset.item_int_vocab_sizes)
+    user_int_feature_layout = build_int_feature_layout(
+        pcvr_dataset.user_int_schema, pcvr_dataset.user_int_vocab_sizes)
+    item_int_feature_layout = build_int_feature_layout(
+        pcvr_dataset.item_int_schema, pcvr_dataset.item_int_vocab_sizes)
+    user_dense_feature_layout = build_dense_feature_layout(
+        pcvr_dataset.user_dense_schema)
 
     model_args = {
         "user_int_feature_specs": user_int_feature_specs,
@@ -310,6 +338,9 @@ def main() -> None:
         "user_dense_dim": pcvr_dataset.user_dense_schema.total_dim,
         "item_dense_dim": pcvr_dataset.item_dense_schema.total_dim,
         "seq_vocab_sizes": pcvr_dataset.seq_domain_vocab_sizes,
+        "user_int_feature_layout": user_int_feature_layout,
+        "item_int_feature_layout": item_int_feature_layout,
+        "user_dense_feature_layout": user_dense_feature_layout,
         "user_ns_groups": user_ns_groups,
         "item_ns_groups": item_ns_groups,
         "d_model": args.d_model,
@@ -337,6 +368,7 @@ def main() -> None:
         "ns_tokenizer_type": args.ns_tokenizer_type,
         "user_ns_tokens": args.user_ns_tokens,
         "item_ns_tokens": args.item_ns_tokens,
+        "semantic_token_dropout": args.semantic_token_dropout,
     }
 
     model = PCVRHyFormer(**model_args).to(args.device)
