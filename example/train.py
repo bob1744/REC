@@ -133,11 +133,27 @@ def parse_args() -> argparse.Namespace:
                         help='Enable exposure-time context embeddings derived from timestamp')
     parser.add_argument('--no_time_context', dest='use_time_context', action='store_false',
                         help='Disable exposure-time context embeddings')
+    parser.add_argument('--time_context_version', type=str, default='absolute',
+                        choices=['absolute', 'relative'],
+                        help='Exposure-time context type: absolute keeps legacy '
+                             'hour/dayofweek/daypart embeddings; relative uses '
+                             'dataset-window-relative time_context_feats')
     parser.add_argument('--seq_pooling', type=str, default='mean',
                         choices=['mean', 'recency'],
                         help='Pooling used by MultiSeqQueryGenerator: '
                              'mean = uniform valid-token mean, '
                              'recency = learned domain-wise time-bucket decay')
+    parser.add_argument('--seq_time_embedding_mode', type=str, default='shared',
+                        choices=['shared', 'domain'],
+                        help='Sequence time-bucket embedding mode: shared = one '
+                             'embedding table for all domains; domain = independent '
+                             'time embedding table per sequence domain')
+    parser.add_argument('--use_seq_activity_context', action='store_true', default=False,
+                        help='Enable per-domain sequence activity context added to '
+                             'the user dense token')
+    parser.add_argument('--no_seq_activity_context',
+                        dest='use_seq_activity_context', action='store_false',
+                        help='Disable sequence activity context')
     parser.add_argument('--rank_mixer_mode', type=str, default='full',
                         choices=['full', 'ffn_only', 'none'],
                         help='RankMixerBlock mode: '
@@ -309,7 +325,10 @@ def main() -> None:
         "action_num": args.action_num,
         "num_time_buckets": NUM_TIME_BUCKETS if args.use_time_buckets else 0,
         "use_time_context": args.use_time_context,
+        "time_context_version": args.time_context_version,
         "seq_pooling": args.seq_pooling,
+        "seq_time_embedding_mode": args.seq_time_embedding_mode,
+        "use_seq_activity_context": args.use_seq_activity_context,
         "rank_mixer_mode": args.rank_mixer_mode,
         "use_rope": args.use_rope,
         "rope_base": args.rope_base,

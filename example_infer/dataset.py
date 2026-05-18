@@ -19,6 +19,7 @@ import gc
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import torch
 import torch.multiprocessing
@@ -212,6 +213,7 @@ class PCVRParquetDataset(IterableDataset):
         pf = pq.ParquetFile(self._parquet_files[0])
         schema_names = pf.schema_arrow.names
         self._col_idx = {name: i for i, name in enumerate(schema_names)}
+        self._init_time_context_stats()
 
         # ---- Pre-allocate numpy buffers ----
         B = batch_size
@@ -268,6 +270,74 @@ class PCVRParquetDataset(IterableDataset):
             f"PCVRParquetDataset: {self.num_rows} rows from "
             f"{len(self._parquet_files)} file(s), batch_size={batch_size}, "
             f"buffer_batches={buffer_batches}, shuffle={shuffle}")
+
+    @staticmethod
+    def _timestamp_metadata_column_index(pf: "pq.ParquetFile") -> Optional[int]:
+        """Find the physical Parquet metadata column for top-level timestamp."""
+        if pf.metadata.num_row_groups == 0:
+            return None
+        row_group = pf.metadata.row_group(0)
+        for i in range(row_group.num_columns):
+            if row_group.column(i).path_in_schema == 'timestamp':
+                return i
+        return None
+
+    def _init_time_context_stats(self) -> None:
+        """Build dataset-window timestamp stats used by relative time context."""
+        min_ts: Optional[int] = None
+        max_ts: Optional[int] = None
+        for file_path, rg_idx, _ in self._rg_list:
+            pf = pq.ParquetFile(file_path)
+            ts_meta_ci = self._timestamp_metadata_column_index(pf)
+            if ts_meta_ci is None:
+                continue
+            try:
+                stats = pf.metadata.row_group(rg_idx).column(ts_meta_ci).statistics
+            except Exception:
+                stats = None
+            if stats is None or not getattr(stats, 'has_min_max', False):
+                continue
+            try:
+                rg_min = int(stats.min)
+                rg_max = int(stats.max)
+            except (TypeError, ValueError):
+                continue
+            min_ts = rg_min if min_ts is None else min(min_ts, rg_min)
+            max_ts = rg_max if max_ts is None else max(max_ts, rg_max)
+
+        hour_counts: Dict[int, int] = {}
+        scan_min: Optional[int] = None
+        scan_max: Optional[int] = None
+        for file_path, rg_idx, _ in self._rg_list:
+            pf = pq.ParquetFile(file_path)
+            table = pf.read_row_group(rg_idx, columns=['timestamp'])
+            filled_ts = pc.fill_null(table.column('timestamp'), 0)
+            if hasattr(filled_ts, 'combine_chunks'):
+                filled_ts = filled_ts.combine_chunks()
+            arr = filled_ts.to_numpy(zero_copy_only=False).astype(np.int64)
+            arr = arr[arr > 0]
+            if arr.size == 0:
+                continue
+            cur_min = int(arr.min())
+            cur_max = int(arr.max())
+            scan_min = cur_min if scan_min is None else min(scan_min, cur_min)
+            scan_max = cur_max if scan_max is None else max(scan_max, cur_max)
+            hours, counts = np.unique(arr // 3600, return_counts=True)
+            for hour, count in zip(hours, counts):
+                h = int(hour)
+                hour_counts[h] = hour_counts.get(h, 0) + int(count)
+
+        if min_ts is None:
+            min_ts = scan_min
+        if max_ts is None:
+            max_ts = scan_max
+
+        self._time_min_ts = int(min_ts or 0)
+        self._time_max_ts = int(max_ts or 0)
+        self._hour_counts = hour_counts
+        logging.info(
+            "Time context stats: min_ts=%s, max_ts=%s, hours=%s",
+            self._time_min_ts, self._time_max_ts, len(self._hour_counts))
 
     def _load_schema(self, schema_path: str, seq_max_lens: Dict[str, int]) -> None:
         """Populate per-group schema information from ``schema_path``."""
@@ -502,6 +572,38 @@ class PCVRParquetDataset(IterableDataset):
 
         return padded
 
+    def _build_time_context_feats(
+        self,
+        timestamps: "npt.NDArray[np.int64]",
+    ) -> "npt.NDArray[np.int64]":
+        """Return relative exposure-time buckets with shape ``[B, 4]``."""
+        feats = np.zeros((timestamps.shape[0], 4), dtype=np.int64)
+        ts = timestamps.astype(np.int64, copy=False)
+        valid = ts > 0
+
+        min_ts = self._time_min_ts
+        max_ts = self._time_max_ts
+        span = max_ts - min_ts
+        if span > 0:
+            clipped = np.clip(ts, min_ts, max_ts)
+            pos = ((clipped - min_ts) * 16 // span) + 1
+            rev = ((max_ts - clipped) * 16 // span) + 1
+            feats[:, 0] = np.clip(pos, 1, 16)
+            feats[:, 1] = np.clip(rev, 1, 16)
+
+        hours = np.floor_divide(np.maximum(ts, 0), 3600)
+        counts = np.array(
+            [self._hour_counts.get(int(hour), 0) for hour in hours],
+            dtype=np.int64,
+        )
+        density = np.floor(np.log2(counts + 1)).astype(np.int64)
+        feats[:, 2] = np.clip(density, 0, 8)
+
+        coarse_hour = ((hours % 24) // 3) + 1
+        feats[:, 3] = np.where(valid, np.clip(coarse_hour, 1, 8), 0)
+        feats[~valid] = 0
+        return feats
+
     def _convert_batch(self, batch: "pa.RecordBatch") -> Dict[str, Any]:
         """Convert an Arrow RecordBatch into a training-ready dict of tensors."""
         B = batch.num_rows
@@ -577,6 +679,8 @@ class PCVRParquetDataset(IterableDataset):
             'item_dense_feats': torch.zeros(B, 0, dtype=torch.float32),
             'label': torch.from_numpy(labels),
             'timestamp': torch.from_numpy(timestamps),
+            'time_context_feats': torch.from_numpy(
+                self._build_time_context_feats(timestamps)),
             'user_id': user_ids,
             '_seq_domains': self.seq_domains,
         }

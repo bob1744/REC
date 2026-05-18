@@ -14,6 +14,7 @@ class ModelInput(NamedTuple):
     user_dense_feats: torch.Tensor
     item_dense_feats: torch.Tensor
     timestamps: torch.Tensor  # [B], current exposure timestamp
+    time_context_feats: torch.Tensor  # [B, 4], relative exposure-time buckets
     seq_data: dict        # {domain: tensor [B, S, L]}
     seq_lens: dict        # {domain: tensor [B]}
     seq_time_buckets: dict  # {domain: tensor [B, L]}
@@ -1257,7 +1258,10 @@ class PCVRHyFormer(nn.Module):
         action_num: int = 1,
         num_time_buckets: int = 65,
         use_time_context: bool = False,
+        time_context_version: str = 'absolute',
         seq_pooling: str = 'mean',
+        seq_time_embedding_mode: str = 'shared',
+        use_seq_activity_context: bool = False,
         rank_mixer_mode: str = 'full',
         use_rope: bool = False,
         rope_base: float = 10000.0,
@@ -1278,7 +1282,14 @@ class PCVRHyFormer(nn.Module):
         self.num_sequences = len(self.seq_domains)
         self.num_time_buckets = num_time_buckets
         self.use_time_context = use_time_context
+        if time_context_version not in ('absolute', 'relative'):
+            raise ValueError(f"Unknown time_context_version: {time_context_version}")
+        if seq_time_embedding_mode not in ('shared', 'domain'):
+            raise ValueError(f"Unknown seq_time_embedding_mode: {seq_time_embedding_mode}")
+        self.time_context_version = time_context_version
         self.seq_pooling = seq_pooling
+        self.seq_time_embedding_mode = seq_time_embedding_mode
+        self.use_seq_activity_context = use_seq_activity_context
         self.rank_mixer_mode = rank_mixer_mode
         self.use_rope = use_rope
         self.emb_skip_threshold = emb_skip_threshold
@@ -1415,15 +1426,36 @@ class PCVRHyFormer(nn.Module):
 
         # ================== Time Interval Bucket Embedding (optional) ==================
         if num_time_buckets > 0:
-            self.time_embedding = nn.Embedding(num_time_buckets, d_model, padding_idx=0)
+            if seq_time_embedding_mode == 'domain':
+                self.time_embedding = nn.ModuleDict({
+                    domain: nn.Embedding(num_time_buckets, d_model, padding_idx=0)
+                    for domain in self.seq_domains
+                })
+            else:
+                self.time_embedding = nn.Embedding(num_time_buckets, d_model, padding_idx=0)
 
         # Exposure-time context is added only to the existing user dense token,
         # so it does not change num_ns or the RankMixer token-count constraint.
         if use_time_context:
-            self.hour_embedding = nn.Embedding(24, d_model)
-            self.dayofweek_embedding = nn.Embedding(7, d_model)
-            self.daypart_embedding = nn.Embedding(4, d_model)
+            if time_context_version == 'relative':
+                self.relative_time_embeddings = nn.ModuleList([
+                    nn.Embedding(17, d_model, padding_idx=0),
+                    nn.Embedding(17, d_model, padding_idx=0),
+                    nn.Embedding(9, d_model, padding_idx=0),
+                    nn.Embedding(9, d_model, padding_idx=0),
+                ])
+            else:
+                self.hour_embedding = nn.Embedding(24, d_model)
+                self.dayofweek_embedding = nn.Embedding(7, d_model)
+                self.daypart_embedding = nn.Embedding(4, d_model)
             self.time_context_norm = nn.LayerNorm(d_model)
+
+        if use_seq_activity_context:
+            self.seq_activity_proj = nn.Sequential(
+                nn.Linear(self.num_sequences * 4, d_model),
+                nn.LayerNorm(d_model),
+                nn.SiLU(),
+            )
 
         # ================== HyFormer Components ==================
         # MultiSeqQueryGenerator
@@ -1513,16 +1545,27 @@ class PCVRHyFormer(nn.Module):
                 emb.weight.data[0, :] = 0
 
         if self.num_time_buckets > 0:
-            nn.init.xavier_normal_(self.time_embedding.weight.data)
-            self.time_embedding.weight.data[0, :] = 0
+            if self.seq_time_embedding_mode == 'domain':
+                for emb in self.time_embedding.values():
+                    nn.init.xavier_normal_(emb.weight.data)
+                    emb.weight.data[0, :] = 0
+            else:
+                nn.init.xavier_normal_(self.time_embedding.weight.data)
+                self.time_embedding.weight.data[0, :] = 0
 
         if self.use_time_context:
-            for emb in [
-                self.hour_embedding,
-                self.dayofweek_embedding,
-                self.daypart_embedding,
-            ]:
+            if self.time_context_version == 'relative':
+                time_embs = self.relative_time_embeddings
+            else:
+                time_embs = [
+                    self.hour_embedding,
+                    self.dayofweek_embedding,
+                    self.daypart_embedding,
+                ]
+            for emb in time_embs:
                 nn.init.xavier_normal_(emb.weight.data)
+                if emb.padding_idx is not None:
+                    emb.weight.data[emb.padding_idx, :] = 0
 
     def reinit_high_cardinality_params(
         self, cardinality_threshold: int = 10000
@@ -1579,9 +1622,9 @@ class PCVRHyFormer(nn.Module):
 
         # time_embedding is always preserved
         if self.num_time_buckets > 0:
-            skip_count += 1
+            skip_count += self.num_sequences if self.seq_time_embedding_mode == 'domain' else 1
         if self.use_time_context:
-            skip_count += 3
+            skip_count += 4 if self.time_context_version == 'relative' else 3
 
         logging.info(f"Re-initialized {reinit_count} high-cardinality Embeddings "
                      f"(vocab>{cardinality_threshold}), kept {skip_count}")
@@ -1602,6 +1645,7 @@ class PCVRHyFormer(nn.Module):
 
     def _embed_seq_domain(
         self,
+        domain: str,
         seq: torch.Tensor,
         sideinfo_embs: nn.ModuleList,
         proj: nn.Module,
@@ -1628,12 +1672,37 @@ class PCVRHyFormer(nn.Module):
 
         # Add time bucket embedding (all-zero ids produce zero vectors via padding_idx=0)
         if self.num_time_buckets > 0:
-            token_emb = token_emb + self.time_embedding(time_bucket_ids)
+            if self.seq_time_embedding_mode == 'domain':
+                token_emb = token_emb + self.time_embedding[domain](time_bucket_ids)
+            else:
+                token_emb = token_emb + self.time_embedding(time_bucket_ids)
 
         return token_emb
 
-    def _time_context_embedding(self, timestamps: torch.Tensor) -> torch.Tensor:
-        """Build a periodic exposure-time embedding from Unix-like seconds."""
+    def _time_context_embedding(
+        self,
+        timestamps: torch.Tensor,
+        time_context_feats: Optional[torch.Tensor],
+    ) -> torch.Tensor:
+        """Build exposure-time context, using relative buckets for v2."""
+        if self.time_context_version == 'relative':
+            if time_context_feats is None:
+                time_context_feats = torch.zeros(
+                    timestamps.shape[0], 4, dtype=torch.long, device=timestamps.device)
+            feats = time_context_feats.long().to(timestamps.device)
+            pos = feats[:, 0].clamp(0, 16)
+            rev = feats[:, 1].clamp(0, 16)
+            density = feats[:, 2].clamp(0, 8)
+            coarse_hour = feats[:, 3].clamp(0, 8)
+            emb = (
+                self.relative_time_embeddings[0](pos)
+                + self.relative_time_embeddings[1](rev)
+                + self.relative_time_embeddings[2](density)
+                + self.relative_time_embeddings[3](coarse_hour)
+            )
+            return self.time_context_norm(emb)
+
+        # Backward-compatible absolute periodic context for older checkpoints.
         ts = timestamps.long().clamp(min=0)
         hour = torch.div(ts, 3600, rounding_mode='floor') % 24
         day = torch.div(ts, 86400, rounding_mode='floor')
@@ -1645,6 +1714,38 @@ class PCVRHyFormer(nn.Module):
             + self.daypart_embedding(daypart)
         )
         return self.time_context_norm(emb)
+
+    def _seq_activity_embedding(self, seq_time_buckets: dict) -> torch.Tensor:
+        """Summarize per-domain recency activity without adding NS tokens."""
+        feats = []
+        for domain in self.seq_domains:
+            tb = seq_time_buckets[domain]
+            valid = tb > 0
+            valid_count = valid.sum(dim=1)
+            h1_count = (valid & (tb <= 31)).sum(dim=1)
+            d1_count = (valid & (tb <= 48)).sum(dim=1)
+
+            def _count_bucket(count: torch.Tensor) -> torch.Tensor:
+                bucket = torch.floor(torch.log2(count.to(torch.float32) + 1.0))
+                return bucket.clamp(0.0, 8.0) / 8.0
+
+            max_bucket = max(float(self.num_time_buckets - 1), 1.0)
+            fill_value = self.num_time_buckets if self.num_time_buckets > 0 else 1
+            filled = torch.where(valid, tb, torch.full_like(tb, fill_value))
+            latest = filled.min(dim=1).values.to(torch.float32)
+            has_event = valid.any(dim=1)
+            latest = torch.where(
+                has_event, latest.clamp(1.0, max_bucket) / max_bucket,
+                torch.zeros_like(latest))
+
+            feats.extend([
+                _count_bucket(valid_count),
+                _count_bucket(h1_count),
+                _count_bucket(d1_count),
+                latest,
+            ])
+        activity = torch.stack(feats, dim=1)
+        return self.seq_activity_proj(activity)
 
     def _make_padding_mask(
         self, seq_len: torch.Tensor, max_len: int
@@ -1714,7 +1815,11 @@ class PCVRHyFormer(nn.Module):
         if self.has_user_dense:
             user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)  # (B, 1, D)
             if self.use_time_context:
-                user_dense_tok = user_dense_tok + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
+                user_dense_tok = user_dense_tok + self._time_context_embedding(
+                    inputs.timestamps, inputs.time_context_feats).unsqueeze(1)
+            if self.use_seq_activity_context:
+                user_dense_tok = user_dense_tok + self._seq_activity_embedding(
+                    inputs.seq_time_buckets).unsqueeze(1)
             ns_parts.append(user_dense_tok)
         ns_parts.append(item_ns)
         if self.has_item_dense:
@@ -1730,6 +1835,7 @@ class PCVRHyFormer(nn.Module):
         for domain in self.seq_domains:
             time_bucket_ids = inputs.seq_time_buckets[domain]
             tokens = self._embed_seq_domain(
+                domain,
                 inputs.seq_data[domain],
                 self._seq_embs[domain], self._seq_proj[domain],
                 self._seq_is_id[domain], self._seq_emb_index[domain],
@@ -1763,7 +1869,11 @@ class PCVRHyFormer(nn.Module):
         if self.has_user_dense:
             user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)
             if self.use_time_context:
-                user_dense_tok = user_dense_tok + self._time_context_embedding(inputs.timestamps).unsqueeze(1)
+                user_dense_tok = user_dense_tok + self._time_context_embedding(
+                    inputs.timestamps, inputs.time_context_feats).unsqueeze(1)
+            if self.use_seq_activity_context:
+                user_dense_tok = user_dense_tok + self._seq_activity_embedding(
+                    inputs.seq_time_buckets).unsqueeze(1)
             ns_parts.append(user_dense_tok)
         ns_parts.append(item_ns)
         if self.has_item_dense:
@@ -1778,6 +1888,7 @@ class PCVRHyFormer(nn.Module):
         for domain in self.seq_domains:
             time_bucket_ids = inputs.seq_time_buckets[domain]
             tokens = self._embed_seq_domain(
+                domain,
                 inputs.seq_data[domain],
                 self._seq_embs[domain], self._seq_proj[domain],
                 self._seq_is_id[domain], self._seq_emb_index[domain],
