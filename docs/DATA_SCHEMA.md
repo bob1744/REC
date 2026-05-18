@@ -48,6 +48,17 @@
 - 启用时要求相关 fid 在 int/dense 两侧都存在，且长度一致；不做复杂兜底，结构不匹配应直接报错。
 - 该实验平台 AUC 为 `0.807238`，低于 baseline `0.808054`，当前只作为语义建模参考，不作为 main 主线。
 
+2026-05-11 复盘补充：v7-lite `rankmixer_aligned + mlp` 只把 `62~66` 压成 1 个 aligned token，并保留总 user token 数，平台 AUC 为 `0.803`。该结果说明“单 token 压缩 62~66”目前不是有效主线；后续若重试，应优先做不破坏原 RankMixer 分布的残差式/并行式 ablation，而不是直接替换原 user token 输入。
+
+## semantic_v2 候选实现
+
+当前工作区新增保守版 `semantic_v2` NS tokenizer，目标是在 `d_model=72`、`num_queries=2` 下保持 `num_ns=10`、`T=18`，避免在 100w 训练数据规模下过度增加 token 自由度。
+
+- user tokens = 7：4 个剩余 user int 语义组、1 个 `62~66` pair-aware token、1 个 `89~91` fixed-slot profile token、1 个 `61/87` dense profile token。
+- item tokens = 3：item 高基数/类别、item bucket/static、item list/missing。
+- dense 侧不再整体投影成单 token；`62~66` 与同编号 int 逐位融合，`89~91` 保留 10 槽位置语义，`61/87` 先分别投影后 gated fusion。
+- 该实现是待平台验证候选，不写入 `docs/EXPERIMENT_LOG.md`，直到有正式训练/评估结果。
+
 ## 代码中的数据接口
 
 - `example/dataset.py` 的 `FeatureSchema` 记录 flattened tensor 中每个 feature id 的 offset 和 length。

@@ -4,13 +4,13 @@
 
 ## 训练上传包：`example/`
 
-- `run.sh`：平台训练入口；当前激活配置为 RankMixer NS tokenizer，并把参数转发给 `train.py`。
+- `run.sh`：平台训练入口；当前激活配置为保守版 `semantic_v2` NS tokenizer，并把参数转发给 `train.py`。
 - `train.py`：解析 CLI 参数和平台环境变量，构建数据、模型、训练器。
 - `dataset.py`：读取 Parquet 和 `schema.json`，生成 PyTorch batch；定义 `FeatureSchema` 和时间桶。
 - `model.py`：定义 `PCVRHyFormer`、序列编码器、HyFormer block、NS tokenizer 和预测接口。
 - `trainer.py`：训练循环、验证、TensorBoard scalar、EarlyStopping、checkpoint 保存。
 - `utils.py`：日志、随机种子、EarlyStopping、loss 等工具。
-- `ns_groups.json`：GroupNSTokenizer 的可选分组配置；当前 `run.sh` 默认使用 rankmixer 且不依赖该文件。
+- `ns_groups.json`：GroupNSTokenizer 的可选分组配置；当前 `run.sh` 默认使用 `semantic_v2` 且不依赖该文件。
 
 ## 评估上传包：`example_infer/`
 
@@ -43,6 +43,7 @@
 - 修改模型结构时，同步考虑 `example/model.py` 与 `example_infer/model.py`。
 - 修改数据 batch 结构时，同步考虑训练和推理两侧的 `_batch_to_model_input`/模型输入。
 - 修改训练结构超参时，确认 `trainer.py` 保存的 `train_config.json` 足够让推理重建模型。
+- 修改 `semantic_v2` 时，训练和推理两侧必须同步 tokenizer、layout 参数和 `infer.py` fallback 配置，否则 strict load 会失败。
 - 修改 `NUM_TIME_BUCKETS` 或时间桶边界时，训练和推理必须保持一致。
 - 不要让 `archive/legacy_project/` 重新成为默认开发入口。
 
@@ -50,4 +51,5 @@
 
 - 当前最佳得分变体：`d_model=72`，`user_ns_tokens=6`，`item_ns_tokens=3`，平台 AUC `0.812014`。
 - `sparse_lr=0.1` 单独实验 AUC `0.809327`，是后续组合实验候选。
-- semantic token 是 Git 分支变体，不在当前 main；该分支要求训练/推理两侧 `model.py` 同步新增 `UserAlignedFeatureTokenizer`，并保持 `dataset.py` batch 输出不变。该变体当前 AUC `0.807238`，不是得分主线。
+- semantic token 历史分支 AUC `0.807238`，v7-lite `rankmixer_aligned + mlp` AUC `0.803`，都不是得分主线。
+- 当前 `semantic_v2` 是新的待验证候选：保持 `d_model=72`、`num_queries=2`、`num_ns=10`，用 7 个 user semantic tokens 和 3 个 item tokens 替换原 RankMixer NS tokenizer。
